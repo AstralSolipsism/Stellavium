@@ -4,7 +4,7 @@ use jackdaw_bsn::{BsnPatch, SceneBsnAst, parse_bsn_text, patch_type_path};
 pub use jackdaw_runtime::maybe_windowless;
 use stellavium_core::published;
 
-#[cfg(all(test, feature = "dev"))]
+#[cfg(all(test, feature = "jackdaw_runtime"))]
 mod tests;
 
 pub fn document(

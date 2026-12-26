@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from gate import findings
+from tools.ci.gate import findings
 
 
 def test_incomplete_scan_fails(tmp_path):

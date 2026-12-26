@@ -16,7 +16,7 @@ jobs:
     outputs:
       code: ${{ steps.diff.outputs.code }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -34,7 +34,7 @@ jobs:
       matrix:
         check: [fast, shadow]
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -51,9 +51,10 @@ jobs:
       - if: matrix.check == 'fast'
         run: |
           python3 -m pip install pytest
-          python3 -m pytest -q tools
-          cargo test --locked --workspace --no-default-features --features import
-          cargo build --locked --no-default-features --features import
+          python3 -m pytest -v tools
+          ci_profile='profile.dev.package."*".opt-level=0'
+          cargo test --locked --workspace --no-default-features --features import,jackdaw_runtime --config "$ci_profile"
+          cargo build --locked --no-default-features --features import --config "$ci_profile"
           timeout 60 target/debug/stellavium project/manifest.json assets
           python3 tools/ci/gate.py release
       - if: matrix.check == 'shadow'
@@ -61,7 +62,7 @@ jobs:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libx11-dev
+          sudo apt-get install -y pkg-config libasound2-dev libx11-dev
           if [ ! -x "$HOME/.cargo/bin/cargo-machete" ]; then
             cargo install cargo-machete --locked --version 0.10.1
           fi
