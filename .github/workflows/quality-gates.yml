@@ -1,0 +1,82 @@
+name: quality-gates
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  BASE_REF: ${{ github.base_ref }}
+  RUST_TOOLCHAIN: 1.101.0
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - id: diff
+        run: python3 tools/ci/gate.py scope >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [fast, shadow]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-machete
+            target
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ matrix.check }}-machete0.10.1-${{ hashFiles('**/Cargo.toml', 'Cargo.lock') }}
+      - run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+      - run: rustup default "$RUST_TOOLCHAIN"
+      - if: matrix.check == 'fast'
+        run: |
+          python3 -m pip install pytest
+          python3 -m pytest -q tools
+          cargo test --locked --workspace --no-default-features --features import
+          timeout 60 cargo run --locked --no-default-features --features import -- project/manifest.json assets
+          python3 tools/ci/gate.py release
+      - if: matrix.check == 'shadow'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev
+          if [ ! -x "$HOME/.cargo/bin/cargo-machete" ]; then
+            cargo install cargo-machete --locked --version 0.10.1
+          fi
+          python3 tools/ci/gate.py shadow
+
+  ci-gate:
+    needs: [scope, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SCOPE: ${{ needs.scope.result }}
+          CODE: ${{ needs.scope.outputs.code }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          test "$SCOPE" = success
+          case "$CODE/$VERIFY" in
+            true/success|false/skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac
