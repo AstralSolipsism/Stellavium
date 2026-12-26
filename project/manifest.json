@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "project": "Stellavium",
+  "entry": "Sandbox.bsn",
+  "assets": [
+    {
+      "id": "Copper",
+      "kind": "glb",
+      "path": "Copper.glb",
+      "bytes": 1220252,
+      "sha256": "1701872c2f7990733d074df5b20fcef7a83de38201eaac6d44c858343ca1b978"
+    },
+    {
+      "id": "Kite",
+      "kind": "glb",
+      "path": "Kite.glb",
+      "bytes": 418600,
+      "sha256": "764b638b8a1ae97345a4747cc795ae16705f907fb75843b698e65e71d9098fb6"
+    },
+    {
+      "id": "Blade",
+      "kind": "glb",
+      "path": "Blade.glb",
+      "bytes": 80444,
+      "sha256": "5dd7a8aa6ab4ac4ff542b9bd118e691f717518bbcfab9263fda29847fd341c83"
+    },
+    {
+      "id": "Shield",
+      "kind": "glb",
+      "path": "Shield.glb",
+      "bytes": 199548,
+      "sha256": "03b85f1448cd97080f34664f557294979966901d4619ec4f9675e234fc3700da"
+    },
+    {
+      "id": "Beacon",
+      "kind": "glb",
+      "path": "Beacon.glb",
+      "bytes": 418288,
+      "sha256": "e3733e46b8b1433959f8359b2be319bf7866349471c23c62edeb8d8d6fac01b4"
+    },
+    {
+      "id": "Screen",
+      "kind": "glb",
+      "path": "Screen.glb",
+      "bytes": 14740,
+      "sha256": "801a602be3aad4a017b3981914e5114a3f28a21801a1db2a78a372976e296cba"
+    },
+    {
+      "id": "Terrace",
+      "kind": "glb",
+      "path": "Terrace.glb",
+      "bytes": 601808,
+      "sha256": "643d6c93f04eaff9c2391ae3a055dc33af011d940cccd47516e7b15e917840c8"
+    }
+  ]
+}

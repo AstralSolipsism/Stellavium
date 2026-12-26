@@ -1,0 +1,102 @@
+// jackdaw 0.20.2 | bevy 0.20
+bevy_ecs::hierarchy::Children [
+    #Key
+    bevy_transform::components::transform::Transform {
+        translation: glam::Vec3 { x: -3.0, y: 4.5, z: 3.0 },
+    }
+    bevy_light::point_light::PointLight {
+        intensity: 1200000.0,
+        range: 24.0,
+        shadow_maps_enabled: true,
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(6492133832304562469)
+    --
+    #Rim
+    bevy_transform::components::transform::Transform {
+        translation: glam::Vec3 { x: 4.0, y: 3.0, z: -1.0 },
+    }
+    bevy_light::point_light::PointLight {
+        intensity: 720000.0,
+        range: 20.0,
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(6492133832304562470)
+    --
+    #Camera
+    stellavium_core::ViewRig {
+        target: glam::Vec3 { x: -0.32, y: 1.56 },
+        offset: glam::Vec3 { y: 1.22, z: 8.7 },
+        fov: 0.55,
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(6492133832304562471)
+    --
+    #Copper
+    bevy_transform::components::transform::Transform {
+        translation: glam::Vec3 { x: -2.5 },
+    }
+    stellavium_core::Model {
+        id: "Copper",
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(1650866640598222336)
+    --
+    #Kite
+    bevy_transform::components::transform::Transform {
+        translation: glam::Vec3 { x: -0.35, y: 0.035 },
+    }
+    stellavium_core::Model {
+        id: "Kite",
+        clip: "Swing",
+    }
+    stellavium_core::Attack {
+        center: glam::Vec3 { x: 1.04, y: 1.19 },
+        half_size: glam::Vec3 { x: 0.61, y: 0.22, z: 0.29 },
+        rate: 30,
+        period: 48,
+        start: 23,
+        end: 27,
+        stop: 5,
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(1650866640598222337)
+    bevy_ecs::hierarchy::Children [
+        #Equipment
+        stellavium_core::Model {
+            id: "Blade",
+        }
+        stellavium_core::Socket {
+            joint: "Scene/Rig/Torso/Wrist",
+            slot: "hand",
+            local: bevy_transform::components::transform::Transform { translation: glam::Vec3 { z: 0.08 } },
+        }
+        jackdaw_scene_types::node_id::SceneNodeId(1650866640598222338)
+    ]
+    --
+    #Terrace
+    stellavium_core::Model {
+        id: "Terrace",
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(1650866640598222339)
+    --
+    #Screen
+    bevy_transform::components::transform::Transform {
+        translation: glam::Vec3 { x: 0.36, y: 1.45, z: 1.8 },
+    }
+    stellavium_core::Model {
+        id: "Screen",
+    }
+    stellavium_core::Cutaway {
+        half_size: glam::Vec2 { x: 0.95, y: 1.45 },
+        thickness: 0.36,
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(1650866640598222340)
+    --
+    #Target
+    stellavium_core::Model {
+        id: "Beacon",
+    }
+    bevy_transform::components::transform::Transform {
+        translation: glam::Vec3 { x: 1.32, y: 1.0 },
+    }
+    stellavium_core::HurtBox {
+        half_size: glam::Vec3 { x: 0.45, y: 0.85, z: 0.3 },
+    }
+    jackdaw_scene_types::node_id::SceneNodeId(6492133832304562472)
+]
