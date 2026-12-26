@@ -16,7 +16,8 @@ import tempfile
 from urllib.parse import quote
 from urllib.request import urlopen
 
-from tools.ci.build import ROOT, PROGRAM, identity, key, sha256
+from tools.ci.build import ROOT, PROGRAM, compile_program, identity, key, sha256
+from tools.ci.gate import release_graph
 
 
 def required(name):
@@ -130,31 +131,58 @@ def prebuilt(source, directory):
         raise ValueError(f"Prebuilt {prefix}: {error}. Use --build local with Rust.") from error
 
 
+def package(session, output):
+    release_graph()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as directory:
+        stage = Path(directory)
+        data = {k: session[k] for k in ("schema", "project", "assets")}
+        data["entry"] = "scene.scn.ron"
+        subprocess.run(["cargo", "run", "--locked", "--no-default-features", "--features", "import",
+                        "--", "project/manifest.json", "assets", stage / data["entry"]],
+                       cwd=ROOT, check=True)
+        cooked = stage / "cooked"
+        cooked.mkdir()
+        for asset in data["assets"]:
+            fetch(session["cooked_root"], asset["path"], cooked / asset["path"],
+                  asset["sha256"], asset["bytes"])
+        (stage / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
+        shutil.copy2(compile_program("--release", "--no-default-features", "--features", "desktop"),
+                     stage / PROGRAM)
+        stage.rename(output)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assets", choices=["mount", "pull"], default="mount")
     parser.add_argument("--build", choices=["local", "prebuilt"], default="local")
-    parser.add_argument("--editor", action="store_true", help="open STELLAVIUM_EDITOR with PIE")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--editor", action="store_true", help="open STELLAVIUM_EDITOR with PIE")
+    target.add_argument("--package", action="store_true", help="publish to a new STELLAVIUM_OUTPUT directory")
     args = parser.parse_args()
     project = required("PROJECT")
     cooked = Path(required("COOKED")).resolve()
     source = required("SOURCE") if args.assets == "pull" else None
     builds = required("BUILDS") if args.build == "prebuilt" else None
-    if args.editor and builds:
-        parser.error("Jackdaw PIE builds locally, use --build local")
+    if (args.editor or args.package) and builds:
+        parser.error("PIE and packaging require --build local")
+    output = Path(required("OUTPUT")).resolve() if args.package else None
+    editor = required("EDITOR") if args.editor else None
     if not source and not cooked.is_dir():
         raise ValueError(f"STELLAVIUM_COOKED: missing directory {cooked}")
     session = manifest(project, cooked)
     if source:
         pull(session, source)
+    if output:
+        return package(session, output)
     with tempfile.TemporaryDirectory() as directory:
         file = Path(directory) / "session.json"
         file.write_text(json.dumps(session), encoding="utf-8")
         file.chmod(0o400)
         if builds:
             command = [prebuilt(builds, file.parent)]
-        elif args.editor:
-            command = [required("EDITOR")]
+        elif editor:
+            command = [editor]
         else:
             command = ["cargo", "run", "--locked"]
         env = dict(os.environ, STELLAVIUM_SESSION=str(file), JACKDAW_OPEN_PROJECT=str(ROOT))

@@ -41,6 +41,8 @@ def findings(root, build, machete):
             raise ValueError(f"{root}: incomplete cargo-machete scan")
         for crate in report["crates"]:
             path = (root / crate["manifest_path"]).relative_to(root)
+            if not isinstance(crate["unused"], list) or not crate["unused"]:
+                raise ValueError(f"{root}: missing unused dependencies")
             for dep in crate["unused"]:
                 result.add(("cargo-machete", str(path), dep))
     return result

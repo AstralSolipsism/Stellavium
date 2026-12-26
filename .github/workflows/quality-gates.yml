@@ -53,9 +53,12 @@ jobs:
           python3 -m pip install pytest
           python3 -m pytest -q tools
           cargo test --locked --workspace --no-default-features --features import
-          timeout 60 cargo run --locked --no-default-features --features import -- project/manifest.json assets
+          cargo build --locked --no-default-features --features import
+          timeout 60 target/debug/stellavium project/manifest.json assets
           python3 tools/ci/gate.py release
       - if: matrix.check == 'shadow'
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libx11-dev

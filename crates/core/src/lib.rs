@@ -1,4 +1,10 @@
+mod contact;
+mod socket;
+
 use bevy::prelude::*;
+use bevy::shape::RayCast3d;
+pub use contact::{Attack, Hit, HurtBox, Motion, bounds};
+pub use socket::{Socket, equip};
 
 pub struct Mechanics;
 
@@ -7,6 +13,13 @@ impl Plugin for Mechanics {
         app.register_type::<Model>()
             .register_type::<ViewRig>()
             .register_type::<HurtBox>()
+            .register_type::<Socket>()
+            .register_type::<Attack>()
+            .register_type::<Cutaway>()
+            .add_systems(
+                PostUpdate,
+                (contact::sample, cutaway).after(TransformSystems::Propagate),
+            )
             .add_systems(Update, aim);
     }
 }
@@ -31,12 +44,43 @@ fn aim(mut cameras: Query<(&ViewRig, &mut Transform, &mut Projection), Changed<V
     }
 }
 
-/// Local box centred on the entity.
+/// Only tagged occluders block the camera-to-target segment.
 #[derive(Component, Reflect, Default)]
 #[reflect(Component, Default)]
-#[require(Transform)]
-pub struct HurtBox {
-    pub half_size: Vec3,
+#[require(Transform, Visibility, CutState)]
+pub struct Cutaway {
+    pub half_size: Vec2,
+    pub thickness: f32,
+}
+
+#[derive(Component, Default)]
+struct CutState(Option<Visibility>);
+
+fn cutaway(
+    cameras: Query<(&ViewRig, &GlobalTransform)>,
+    mut objects: Query<(&Cutaway, &GlobalTransform, &mut Visibility, &mut CutState)>,
+) {
+    for (wall, pose, mut visibility, mut previous) in &mut objects {
+        let volume = bounds(
+            pose,
+            Vec3::ZERO,
+            wall.half_size.extend(wall.thickness * 0.5),
+        );
+        let blocked = cameras.iter().any(|(view, camera)| {
+            let offset = view.target - camera.translation();
+            Dir3::new(offset).is_ok_and(|dir| {
+                RayCast3d::new(camera.translation(), dir, offset.length())
+                    .aabb_intersection_at(&volume)
+                    .is_some()
+            })
+        });
+        if blocked && previous.0.is_none() {
+            previous.0 = Some(*visibility);
+            *visibility = Visibility::Hidden;
+        } else if !blocked && let Some(saved) = previous.0.take() {
+            *visibility = saved;
+        }
+    }
 }
 
 pub fn published() -> WorldFilter {
@@ -48,6 +92,9 @@ pub fn published() -> WorldFilter {
         .allow::<Children>()
         .allow::<PointLight>()
         .allow::<Model>()
+        .allow::<Socket>()
+        .allow::<Attack>()
+        .allow::<Cutaway>()
         .allow::<ViewRig>()
         .allow::<HurtBox>()
 }
@@ -59,4 +106,5 @@ pub fn published() -> WorldFilter {
 pub struct Model {
     pub id: String,
     pub scene: usize,
+    pub clip: String,
 }

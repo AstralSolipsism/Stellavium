@@ -7,7 +7,11 @@ use stellavium_core::published;
 #[cfg(all(test, feature = "dev"))]
 mod tests;
 
-pub fn document(text: &str, types: &AppTypeRegistry) -> Result<SceneBsnAst> {
+pub fn document(
+    text: &str,
+    types: &AppTypeRegistry,
+    known_model: impl Fn(&str) -> bool,
+) -> Result<SceneBsnAst> {
     let ast = parse_bsn_text(text)?;
     let registry = types.read();
     let allowed = published();
@@ -35,6 +39,20 @@ pub fn document(text: &str, types: &AppTypeRegistry) -> Result<SceneBsnAst> {
             .ok_or_else(|| format!("Unsupported component {path}"))?;
         if let BsnPatch::Struct(data) = patch {
             let fields = ty.type_info().as_struct()?;
+            if ty.type_id() == std::any::TypeId::of::<stellavium_core::Model>() {
+                let Some(jackdaw_bsn::BsnValue::String(id)) = data
+                    .fields
+                    .0
+                    .iter()
+                    .find(|f| f.name == "id")
+                    .map(|f| &f.value)
+                else {
+                    return Err(format!("{path}: missing id").into());
+                };
+                if !known_model(id) {
+                    return Err(format!("unknown glb id {id}").into());
+                }
+            }
             for field in &data.fields.0 {
                 if fields.field(&field.name).is_none() {
                     return Err(format!("Unknown field {path}.{}", field.name).into());
@@ -46,14 +64,13 @@ pub fn document(text: &str, types: &AppTypeRegistry) -> Result<SceneBsnAst> {
 }
 
 #[cfg(not(feature = "desktop"))]
-pub fn import(world: &mut World, text: &str) -> Result<DynamicWorld> {
+pub fn import(world: &mut World, ast: SceneBsnAst) -> DynamicWorld {
     let types = world.resource::<AppTypeRegistry>().clone();
-    let ast = document(text, &types)?;
     let scene = jackdaw_bsn::load_bsn_document(world, ast);
-    Ok(DynamicWorldBuilder::from_world(world, &types.read())
+    DynamicWorldBuilder::from_world(world, &types.read())
         .with_component_filter(published())
         .extract_entities(scene.entities.into_iter())
-        .build())
+        .build()
 }
 
 #[cfg(feature = "dev")]
@@ -71,10 +88,35 @@ pub fn install(app: &mut App, entry: String) {
             commands.spawn(JackdawSceneRoot(assets.load(entry.clone())));
         },
     )
+    .add_systems(PostUpdate, draw_boxes.after(TransformSystems::Propagate))
     .add_observer(
         |failure: On<JackdawSceneSpawnFailed>, mut exit: MessageWriter<AppExit>| {
             error!("{}", failure.error);
             exit.write(AppExit::error());
         },
     );
+}
+
+#[cfg(feature = "dev")]
+fn draw_boxes(
+    mut gizmos: Gizmos,
+    attacks: Query<(&stellavium_core::Attack, &GlobalTransform)>,
+    targets: Query<(&stellavium_core::HurtBox, &GlobalTransform)>,
+) {
+    use bevy::color::palettes::css::{AQUA, ORANGE_RED};
+    use stellavium_core::bounds;
+    for (attack, pose) in &attacks {
+        gizmos.aabb_3d(
+            bounds(pose, attack.center, attack.half_size),
+            Transform::IDENTITY,
+            ORANGE_RED,
+        );
+    }
+    for (target, pose) in &targets {
+        gizmos.aabb_3d(
+            bounds(pose, Vec3::ZERO, target.half_size),
+            Transform::IDENTITY,
+            AQUA,
+        );
+    }
 }

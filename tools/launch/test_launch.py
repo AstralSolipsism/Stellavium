@@ -7,13 +7,20 @@ import pytest
 from tools.launch import __main__ as launch
 
 
-def test_rejects_raw_escape(tmp_path):
+def test_rejects_raw_escape(tmp_path, monkeypatch):
     cooked = tmp_path / "cooked"
     cooked.mkdir()
     (cooked / "alias").symlink_to(tmp_path, target_is_directory=True)
+    data = launch.manifest("Stellavium", cooked)
+    monkeypatch.setattr(launch, "ROOT", tmp_path)
+    (tmp_path / "project").mkdir()
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / data["entry"]).touch()
     for name in ("../raw/body.glb", "alias/body.glb", "C:/body.glb", "https://example.invalid"):
-        with pytest.raises(ValueError):
-            launch.inside(cooked, name)
+        data["assets"][0]["path"] = name
+        (tmp_path / "project/manifest.json").write_text(json.dumps(data))
+        with pytest.raises(ValueError, match="path|scope"):
+            launch.manifest(data["project"], cooked)
 
 
 def test_rejects_corrupt_asset(tmp_path):

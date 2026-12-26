@@ -21,7 +21,7 @@ fn reload_replaces_previous_instance() -> Result<()> {
     let world = app.world_mut();
     let ty = PointLight::type_path();
     let types = world.resource::<AppTypeRegistry>().clone();
-    let mut ast = document(&format!("#Key\n{ty}"), &types)?;
+    let mut ast = document(&format!("#Key\n{ty}"), &types, |_| false)?;
     let key = ast.roots[0];
     let handle = world
         .resource_mut::<Assets<JackdawScene>>()
