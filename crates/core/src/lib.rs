@@ -4,7 +4,8 @@ pub struct Mechanics;
 
 impl Plugin for Mechanics {
     fn build(&self, app: &mut App) {
-        app.register_type::<ViewRig>()
+        app.register_type::<Model>()
+            .register_type::<ViewRig>()
             .register_type::<HurtBox>()
             .add_systems(Update, aim);
     }
@@ -46,6 +47,16 @@ pub fn published() -> WorldFilter {
         .allow::<ChildOf>()
         .allow::<Children>()
         .allow::<PointLight>()
+        .allow::<Model>()
         .allow::<ViewRig>()
         .allow::<HurtBox>()
+}
+
+/// Project-local glTF identifier and zero-based scene.
+#[derive(Component, Reflect, Default)]
+#[reflect(Component, Default)]
+#[require(Transform, Visibility)]
+pub struct Model {
+    pub id: String,
+    pub scene: usize,
 }

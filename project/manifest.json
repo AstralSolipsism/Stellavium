@@ -2,5 +2,13 @@
   "schema": 1,
   "project": "Stellavium",
   "entry": "Sandbox.bsn",
-  "assets": []
+  "assets": [
+    {
+      "id": "Copper",
+      "kind": "glb",
+      "path": "Copper.glb",
+      "bytes": 1220252,
+      "sha256": "1701872c2f7990733d074df5b20fcef7a83de38201eaac6d44c858343ca1b978"
+    }
+  ]
 }

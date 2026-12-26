@@ -1,18 +1,45 @@
 #[cfg(feature = "import")]
 mod edit;
+#[cfg(feature = "desktop")]
+mod models;
 
 use bevy::prelude::*;
 use serde::Deserialize;
 #[cfg(not(feature = "dev"))]
 use serde::de::DeserializeSeed;
-use std::{env, fs, path::PathBuf};
-use stellavium_core::Mechanics;
+#[cfg(feature = "import")]
+use std::path::PathBuf;
+use std::{env, fs};
+use stellavium_core::{Mechanics, Model};
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
+struct Product {
+    id: String,
+    kind: String,
+    #[cfg(feature = "desktop")]
+    path: String,
+    #[cfg(feature = "desktop")]
+    bytes: u64,
+    #[cfg(feature = "desktop")]
+    sha256: String,
+}
+
+#[derive(Clone, Deserialize, Resource)]
 struct Project {
+    assets: Vec<Product>,
+    #[cfg(feature = "dev")]
+    cooked_root: PathBuf,
     entry: String,
     #[cfg(feature = "dev")]
     assets_root: PathBuf,
+}
+
+impl Project {
+    fn model(&self, model: &Model) -> Option<&Product> {
+        self.assets
+            .iter()
+            .find(|a| a.id == model.id && a.kind == "glb")
+    }
 }
 
 fn main() -> Result<AppExit> {
@@ -21,7 +48,9 @@ fn main() -> Result<AppExit> {
     #[cfg(feature = "desktop")]
     {
         #[cfg(feature = "dev")]
-        let project: Project = serde_json::from_slice(&fs::read(env::var("STELLAVIUM_SESSION")?)?)?;
+        let project: Project = serde_json::from_slice(&fs::read(
+            env::var("STELLAVIUM_SESSION").map_err(|_| "Missing STELLAVIUM_SESSION")?,
+        )?)?;
         #[cfg(feature = "dev")]
         let root = project.assets_root.clone();
         #[cfg(not(feature = "dev"))]
@@ -29,6 +58,11 @@ fn main() -> Result<AppExit> {
         #[cfg(not(feature = "dev"))]
         let project: Project = serde_json::from_slice(&fs::read(root.join("manifest.json"))?)?;
         let file = root.join(&project.entry);
+        #[cfg(feature = "dev")]
+        let cooked = project.cooked_root.clone();
+        #[cfg(not(feature = "dev"))]
+        let cooked = root.join("cooked");
+        models::install(&mut app, &project, cooked.canonicalize()?);
         let plugins = DefaultPlugins.set(AssetPlugin {
             file_path: root.to_string_lossy().into_owned(),
             ..default()
@@ -68,6 +102,11 @@ fn main() -> Result<AppExit> {
         for a in [&mut app, &mut replay] {
             a.update();
             let world = a.world_mut();
+            for model in world.query::<&Model>().iter(world) {
+                if project.model(model).is_none() {
+                    return Err(format!("{}: unknown glb id {}", project.entry, model.id).into());
+                }
+            }
             let lights: Vec<_> = world
                 .query::<&PointLight>()
                 .iter(world)
