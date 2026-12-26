@@ -81,7 +81,7 @@ def shadow(base):
             git("worktree", "remove", "--force", tree)
     after = scan(Path.cwd())
     delta = after - {(rule, renames.get(path, path), symbol) for rule, path, symbol in before}
-    print(json.dumps({"base": base, "sample": os.environ["GITHUB_SHA"], "added": sorted(delta)}))
+    print(json.dumps({"base": base, "sample": git("rev-parse", "HEAD").strip(), "added": sorted(delta)}))
 
 
 def release_graph():

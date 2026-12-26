@@ -40,7 +40,7 @@ impl AssetReader for Checked {
             }
             let text = fs::read_to_string(self.file(path)?)?;
             crate::edit::document(&text, types, |id| self.project.model(id).is_some())
-                .map_err(|e| io::Error::other(e.to_string()))?;
+                .map_err(|e| io::Error::other(format!("{}: {e}", path.display())))?;
             return Ok(VecReader::new(text.into_bytes()));
         }
         let item = self

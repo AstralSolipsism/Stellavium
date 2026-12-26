@@ -1,11 +1,92 @@
 use bevy::prelude::*;
-use jackdaw_bsn::{BsnPatch, SceneBsnAst, parse_bsn_text, patch_type_path};
+use bevy::reflect::{TypeInfo, TypeRegistry};
+use jackdaw_bsn::{
+    BsnPatch, BsnStructData, BsnTupleStructData, BsnValue, SceneBsnAst, bsn_value_to_reflect,
+    parse_bsn_text, patch_type_path,
+};
 #[cfg(feature = "dev")]
 pub use jackdaw_runtime::maybe_windowless;
 use stellavium_core::published;
 
 #[cfg(all(test, feature = "jackdaw_runtime"))]
 mod tests;
+
+// Jackdaw merges struct patches, leaving defaults in place for invalid fields.
+// Check only the fields the document actually supplies, before that merge.
+fn check_fields(
+    data: &BsnStructData,
+    ty: &TypeInfo,
+    path: &str,
+    registry: &TypeRegistry,
+) -> Result<()> {
+    let fields = ty
+        .as_struct()
+        .ok()
+        .filter(|s| s.type_path() == data.type_path)
+        .ok_or_else(|| format!("{path}: expected {}", ty.type_path()))?;
+    for field in &data.fields.0 {
+        let path = format!("{path}.{}", field.name);
+        let ty = fields
+            .field(&field.name)
+            .and_then(|f| f.type_info())
+            .ok_or_else(|| format!("Unknown field {path}"))?;
+        check_value(&field.value, ty, &path, registry)?;
+    }
+    Ok(())
+}
+
+fn check_tuple(
+    data: &BsnTupleStructData,
+    ty: &TypeInfo,
+    path: &str,
+    registry: &TypeRegistry,
+) -> Result<()> {
+    let mismatch = || format!("{path}: expected {}", ty.type_path());
+    let mut fields = match ty {
+        TypeInfo::TupleStruct(info) if data.type_path == ty.type_path() => info.iter(),
+        TypeInfo::Enum(info) => info
+            .iter()
+            .find(|v| v.name() == data.type_path || info.variant_path(v.name()) == data.type_path)
+            .and_then(|v| v.as_tuple_variant().ok())
+            .filter(|v| v.field_len() == data.values.len())
+            .ok_or_else(mismatch)?
+            .iter(),
+        _ => return Err(mismatch().into()),
+    };
+    for (i, item) in data.values.iter().enumerate() {
+        let ty = fields
+            .next()
+            .and_then(|f| f.type_info())
+            .ok_or_else(mismatch)?;
+        check_value(item, ty, &format!("{path}.{i}"), registry)?;
+    }
+    Ok(())
+}
+
+fn check_value(value: &BsnValue, ty: &TypeInfo, path: &str, registry: &TypeRegistry) -> Result<()> {
+    let mismatch = || format!("{path}: expected {}", ty.type_path());
+    match value {
+        BsnValue::Struct(data) => return check_fields(data, ty, path, registry),
+        BsnValue::TupleStruct(data) => return check_tuple(data, ty, path, registry),
+        BsnValue::Type(name) if name != ty.type_path() && !matches!(ty, TypeInfo::Enum(_)) => {
+            return Err(mismatch().into());
+        }
+        _ => {}
+    }
+    let reflected =
+        bsn_value_to_reflect(value, ty.type_id(), registry, None).ok_or_else(mismatch)?;
+    if reflected.get_represented_type_info().map(TypeInfo::ty) != Some(ty.ty()) {
+        return Err(mismatch().into());
+    }
+    // Jackdaw casts integers to the target width, which can wrap.
+    if let BsnValue::Int(input) = value
+        && let BsnValue::Int(actual) = BsnValue::from_reflect(&*reflected, registry)
+        && actual != *input
+    {
+        return Err(mismatch().into());
+    }
+    Ok(())
+}
 
 pub fn document(
     text: &str,
@@ -38,9 +119,9 @@ pub fn document(
             .filter(|t| allowed.is_allowed_by_id(t.type_id()))
             .ok_or_else(|| format!("Unsupported component {path}"))?;
         if let BsnPatch::Struct(data) = patch {
-            let fields = ty.type_info().as_struct()?;
+            check_fields(data, ty.type_info(), path, &registry)?;
             if ty.type_id() == std::any::TypeId::of::<stellavium_core::Model>() {
-                let Some(jackdaw_bsn::BsnValue::String(id)) = data
+                let Some(BsnValue::String(id)) = data
                     .fields
                     .0
                     .iter()
@@ -53,11 +134,8 @@ pub fn document(
                     return Err(format!("unknown glb id {id}").into());
                 }
             }
-            for field in &data.fields.0 {
-                if fields.field(&field.name).is_none() {
-                    return Err(format!("Unknown field {path}.{}", field.name).into());
-                }
-            }
+        } else if let BsnPatch::TupleStruct(data) = patch {
+            check_tuple(data, ty.type_info(), path, &registry)?;
         }
     }
     Ok(ast)
