@@ -241,7 +241,8 @@ fn ready(
     mut players: Query<&mut AnimationPlayer>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
 ) {
-    commands.entity(event.entity).insert(Ready);
+    // A reload can despawn both the root and its players before these commands run.
+    commands.entity(event.entity).try_insert(Ready);
     if let Ok(Loaded {
         clip: Some(clip), ..
     }) = models.get(event.entity)
@@ -253,7 +254,7 @@ fn ready(
                 player.play(node).repeat();
                 commands
                     .entity(child)
-                    .insert(AnimationGraphHandle(graph.clone()));
+                    .try_insert(AnimationGraphHandle(graph.clone()));
             }
         }
     }

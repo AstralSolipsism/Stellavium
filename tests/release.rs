@@ -7,7 +7,29 @@ fn rejects_editor_only_input() {
 }
 
 #[test]
+fn rejects_missing_or_unknown_model_ids() {
+    assert_rejected("stellavium_core::Model", "Model: missing id");
+    assert_rejected("stellavium_core::Model {}", "Model: missing id");
+    assert_rejected(r#"stellavium_core::Model { id: "" }"#, "Model: missing id");
+    assert_rejected(
+        r#"stellavium_core::Model { id: "Missing" }"#,
+        "unknown glb id Missing",
+    );
+}
+
+#[test]
+fn round_trips_visibility_variants() {
+    let ty = "bevy_camera::visibility::Visibility";
+    for variant in ["Hidden", "Visible", "Inherited"] {
+        let scene = export(&format!("{ty}::{variant}")).unwrap();
+        assert!(scene.contains(&format!(r#""{ty}": {variant}"#)), "{scene}");
+    }
+    assert_rejected(&format!("{ty}::Bogus"), "Visibility::Bogus");
+}
+
+#[test]
 fn rejects_mistyped_fields() {
+    assert_rejected("bevy_ecs::hierarchy::ChildOf()", "ChildOf");
     assert_rejected(
         r#"bevy_light::point_light::PointLight { intensity: "bright" }"#,
         "PointLight.intensity",
@@ -27,6 +49,14 @@ fn rejects_mistyped_fields() {
 }
 
 fn assert_rejected(component: &str, field: &str) {
+    let error = export(component).unwrap_err();
+    assert!(
+        error.contains("scene.bsn") && error.contains(field),
+        "{error}"
+    );
+}
+
+fn export(component: &str) -> Result<String, String> {
     let dir = tempfile::tempdir().unwrap();
     let manifest = dir.path().join("manifest.json");
     let output = dir.path().join("export.scn.ron");
@@ -38,10 +68,10 @@ fn assert_rejected(component: &str, field: &str) {
         .arg(&output)
         .output()
         .unwrap();
-    assert!(!run.status.success() && !output.exists(), "{component}");
-    let error = String::from_utf8_lossy(&run.stderr);
-    assert!(
-        error.contains("scene.bsn") && error.contains(field),
-        "{error}"
-    );
+    if run.status.success() {
+        Ok(fs::read_to_string(output).unwrap())
+    } else {
+        assert!(!output.exists(), "{component}");
+        Err(String::from_utf8(run.stderr).unwrap())
+    }
 }

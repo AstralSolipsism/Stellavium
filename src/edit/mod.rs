@@ -42,23 +42,27 @@ fn check_tuple(
     registry: &TypeRegistry,
 ) -> Result<()> {
     let mismatch = || format!("{path}: expected {}", ty.type_path());
-    let mut fields = match ty {
+    let fields = match ty {
         TypeInfo::TupleStruct(info) if data.type_path == ty.type_path() => info.iter(),
         TypeInfo::Enum(info) => info
             .iter()
             .find(|v| v.name() == data.type_path || info.variant_path(v.name()) == data.type_path)
             .and_then(|v| v.as_tuple_variant().ok())
-            .filter(|v| v.field_len() == data.values.len())
             .ok_or_else(mismatch)?
             .iter(),
         _ => return Err(mismatch().into()),
     };
-    for (i, item) in data.values.iter().enumerate() {
-        let ty = fields
-            .next()
-            .and_then(|f| f.type_info())
-            .ok_or_else(mismatch)?;
-        check_value(item, ty, &format!("{path}.{i}"), registry)?;
+    if fields.len() != data.values.len() {
+        return Err(format!(
+            "{path}: expected {} fields, got {}",
+            fields.len(),
+            data.values.len()
+        )
+        .into());
+    }
+    for (field, item) in fields.zip(&data.values) {
+        let ty = field.type_info().ok_or_else(mismatch)?;
+        check_value(item, ty, &format!("{path}.{}", field.index()), registry)?;
     }
     Ok(())
 }
@@ -116,26 +120,40 @@ pub fn document(
         let path = patch_type_path(patch).unwrap();
         let ty = registry
             .get_with_type_path(path)
+            .or_else(|| {
+                let BsnPatch::Type(path) = patch else {
+                    return None;
+                };
+                let (parent, name) = path.rsplit_once("::")?;
+                let ty = registry.get_with_type_path(parent)?;
+                let variant = ty.type_info().as_enum().ok()?.variant(name)?;
+                variant.as_unit_variant().ok()?;
+                Some(ty)
+            })
             .filter(|t| allowed.is_allowed_by_id(t.type_id()))
             .ok_or_else(|| format!("Unsupported component {path}"))?;
-        if let BsnPatch::Struct(data) = patch {
-            check_fields(data, ty.type_info(), path, &registry)?;
-            if ty.type_id() == std::any::TypeId::of::<stellavium_core::Model>() {
-                let Some(BsnValue::String(id)) = data
-                    .fields
-                    .0
-                    .iter()
-                    .find(|f| f.name == "id")
-                    .map(|f| &f.value)
-                else {
-                    return Err(format!("{path}: missing id").into());
-                };
-                if !known_model(id) {
-                    return Err(format!("unknown glb id {id}").into());
-                }
+        let fields = match patch {
+            BsnPatch::Struct(data) => {
+                check_fields(data, ty.type_info(), path, &registry)?;
+                data.fields.0.as_slice()
             }
-        } else if let BsnPatch::TupleStruct(data) = patch {
-            check_tuple(data, ty.type_info(), path, &registry)?;
+            BsnPatch::TupleStruct(data) => {
+                check_tuple(data, ty.type_info(), path, &registry)?;
+                continue;
+            }
+            _ => &[], // Jackdaw omits braces when all fields have their default values.
+        };
+        if ty.type_info().is::<stellavium_core::Model>() {
+            let id = fields
+                .iter()
+                .find_map(|f| match &f.value {
+                    BsnValue::String(id) if f.name == "id" && !id.is_empty() => Some(id),
+                    _ => None,
+                })
+                .ok_or_else(|| format!("{path}: missing id"))?;
+            if !known_model(id) {
+                return Err(format!("{path}: unknown glb id {id}").into());
+            }
         }
     }
     Ok(ast)

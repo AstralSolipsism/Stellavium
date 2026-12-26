@@ -3,6 +3,41 @@ use std::time::Duration;
 use stellavium_core::*;
 
 #[test]
+fn cutaway_restores_authored_visibility() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, TransformPlugin, Mechanics));
+    let world = app.world_mut();
+    let camera = world
+        .spawn(ViewRig {
+            offset: Vec3::Z * 4.0,
+            target: Vec3::ZERO,
+            fov: 1.0,
+        })
+        .id();
+    let wall = world
+        .spawn((
+            Cutaway {
+                half_size: Vec2::ONE,
+                thickness: 0.5,
+            },
+            Transform::from_xyz(0.0, 0.0, 2.0),
+            Visibility::Visible,
+        ))
+        .id();
+    app.update();
+    assert_eq!(
+        app.world().get::<Visibility>(wall),
+        Some(&Visibility::Hidden)
+    );
+    app.world_mut().get_mut::<ViewRig>(camera).unwrap().offset = Vec3::X * 4.0;
+    app.update();
+    assert_eq!(
+        app.world().get::<Visibility>(wall),
+        Some(&Visibility::Visible)
+    );
+}
+
+#[test]
 fn missing_socket_keeps_previous() {
     let mut world = World::new();
     let owner = world.spawn_empty().id();

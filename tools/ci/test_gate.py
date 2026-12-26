@@ -6,11 +6,13 @@ from tools.ci.gate import findings
 
 
 def test_incomplete_scan_fails(tmp_path):
-    build = subprocess.CompletedProcess([], 0, b'{"reason":"compiler-artifact"}\n')
+    artifact = b'{"reason":"compiler-artifact"}\n'
+    finished = b'{"reason":"build-finished","success":true}'
     tool = subprocess.CompletedProcess([], 0, b'{}')
-    with pytest.raises(ValueError):
-        findings(tmp_path, build, tool)
-    build.stdout += b'{"reason":"build-finished","success":true}'
+    for partial in (artifact, finished):
+        with pytest.raises(ValueError):
+            findings(tmp_path, subprocess.CompletedProcess([], 0, partial), tool)
+    build = subprocess.CompletedProcess([], 0, artifact + finished)
     for tool.returncode, tool.stdout in ((2, b'{}'), (0, b'{"crates":')):
         with pytest.raises(ValueError):
             findings(tmp_path, build, tool)
