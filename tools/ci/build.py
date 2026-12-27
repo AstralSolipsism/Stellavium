@@ -20,6 +20,11 @@ def key(build):
     return hashlib.sha256(json.dumps(build, sort_keys=True).encode()).hexdigest()
 
 
+def fingerprint(folder):
+    return key({file.relative_to(folder).as_posix(): sha256(file)
+                for file in folder.rglob("*") if file.is_file()})
+
+
 def cargo(root):
     with (root / "Cargo.toml").open("rb") as stream:
         return tomllib.load(stream)
