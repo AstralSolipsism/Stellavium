@@ -26,8 +26,9 @@ struct Product {
 }
 
 fn file(root: &Path, path: &Path) -> io::Result<PathBuf> {
+    let root = root.canonicalize()?;
     let resolved = root.join(path).canonicalize()?;
-    if !resolved.starts_with(root) {
+    if !resolved.starts_with(&root) {
         return Err(io::Error::other(format!(
             "{}: outside root",
             path.display()
@@ -107,7 +108,7 @@ impl Project {
             app
         };
         let mut app = new_app();
-        let path = file(&assets.canonicalize()?, Path::new(&self.entry))?;
+        let path = file(assets, Path::new(&self.entry))?;
         if path.extension().is_none_or(|ext| ext != "bsn") {
             return Err(format!("invalid scene entry {}", self.entry).into());
         }
@@ -200,5 +201,26 @@ fn restore(world: &mut World, data: &str) -> Result<()> {
         return Err("scene changed during serialization round trip".into());
     }
     scene.write_to_world(world, &mut default())?;
+    Ok(())
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn linked_root_accepts_entry_but_rejects_escape() -> io::Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let dir = tempfile::tempdir()?;
+    let assets = dir.path().join("assets");
+    let alias = dir.path().join("alias");
+    fs::create_dir(&assets)?;
+    symlink(&assets, &alias)?;
+    let entry = Path::new("scene.bsn");
+    fs::write(assets.join(entry), "#Scene")?;
+    assert_eq!(fs::read_to_string(file(&alias, entry)?)?, "#Scene");
+
+    let outside = dir.path().join(entry);
+    fs::rename(assets.join(entry), &outside)?;
+    symlink(outside, assets.join(entry))?;
+    assert!(file(&alias, entry).is_err());
     Ok(())
 }

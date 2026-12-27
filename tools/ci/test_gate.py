@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -73,7 +74,9 @@ import=[]
     subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=game, check=True)
     shutil.copytree(game, other)
     (other / "src/main.rs").write_text('fn main() { println!("other"); }')
-    dev = compile_program(game, "dev", tmp_path / "a")
+    with patch.object(subprocess, "check_output", wraps=subprocess.check_output) as cargo:
+        dev = compile_program(game, "dev", tmp_path / "a")
+    assert isinstance(cargo.call_args.kwargs["env"]["CARGO_BUILD_BUILD_DIR"], str)
     headless = compile_program(game, "import", tmp_path / "b")
     second = compile_program(other, "dev", tmp_path / "c")
     assert subprocess.check_output([headless]).strip() == b"false"

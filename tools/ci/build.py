@@ -96,7 +96,7 @@ def compile_program(root, feature, target):
     metadata = subprocess.check_output(
         ["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"], cwd=root)
     cache = Path(json.loads(metadata)["build_directory"])
-    env = dict(os.environ, CARGO_BUILD_BUILD_DIR=cache / "{workspace-path-hash}")
+    env = dict(os.environ, CARGO_BUILD_BUILD_DIR=str(cache / "{workspace-path-hash}"))
     name = binary(root)
     command = ["cargo", "build", "--locked", "--message-format=json-render-diagnostics",
                "--bin", name, "--no-default-features", "--features", feature, "--target-dir", target]
