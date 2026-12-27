@@ -43,7 +43,7 @@ class Bridge:
             if event.get("terminal"):
                 terminal.update(event)
             elif self._notify:
-                self._notify(event)
+                self._notify(dict(event, action=action))
 
         op = runtime.Operation(target, send)
         try:
