@@ -6,12 +6,11 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from threading import Thread
 from uuid import uuid4
 
 from tools.ci.build import compile_program, identity, key, program, sha256
 from tools.ci.gate import release_graph
-from .assets import fetch, location, manifest, project_data, pull, read
+from .assets import asset_locations, fetch, location, manifest, project_data, pull, read
 from .git import Conflict, Offline, sync
 from .store import home, locked, replace
 
@@ -144,25 +143,19 @@ def cleanup(directory):
     shutil.rmtree(directory)
 
 
-def release_session(process, directory):
-    try:
-        return process.wait()
-    finally:
-        cleanup(directory)
-
-
-def launch(item, op, action="preview", build="local", desktop=False, offline=False):
+def launch(item, op, action="preview", build="local", desktop=False, offline=False, expected=None):
     root = Path(item["root"])
     with locked(root):
         if desktop:
             with op.stage("离线继续，未拉取远端" if offline else "检查远端并快进"):
                 sync(root, offline)
         with op.stage("核对项目与清单"):
-            data = project_data(root, item.get("project"))
+            data = project_data(root, item.get("project"), expected)
             if desktop and (not item.get("COOKED") or item.get("mode") == "pull" and not item.get("SOURCE")):
                 raise ValueError("请在项目菜单中绑定成品目录，拉取模式还需要指定来源和本地缓存")
-            cooked = Path(location(required("COOKED", item)))
-            source = location(required("SOURCE", item)) if item.get("mode") == "pull" else None
+            cache, source = asset_locations(required("COOKED", item),
+                                            required("SOURCE", item) if item.get("mode") == "pull" else None)
+            cooked = Path(cache)
             builds = required("BUILDS", item) if build == "prebuilt" else item.get("BUILDS")
             if builds and build != "local":
                 builds = location(builds)
@@ -206,13 +199,21 @@ def launch(item, op, action="preview", build="local", desktop=False, offline=Fal
                         raise ValueError("未找到匹配的预编译底座，请安装 Rust 或检查底座源")
                     command = compile_program(root, "dev", directory)
                     op.event("running", done=1, total=1, unit="构建步骤")
-            with op.stage("打开编辑器" if action == "editor" else "启动预览"):
-                env = dict(os.environ, STELLAVIUM_SESSION=str(file), JACKDAW_OPEN_PROJECT=str(root))
-                process = subprocess.Popen([command], cwd=root, env=env)
+            op.step = "打开编辑器" if action == "editor" else "启动预览"
+            op.event("running")
+            env = dict(os.environ, STELLAVIUM_SESSION=str(file), JACKDAW_OPEN_PROJECT=str(root))
+            process = subprocess.Popen([command], cwd=root, env=env)
         finally:
             if process is None:
                 cleanup(directory)
-    if not desktop:
-        return release_session(process, directory)
-    Thread(target=release_session, args=(process, directory), daemon=True).start()
-    return dict(pid=process.pid)
+    # Wait on the caller's worker, outside the project lock. A PID is only progress.
+    try:
+        op.event("running", pid=process.pid)
+        code = process.wait()
+        if not desktop:
+            return code
+        if code:
+            raise ValueError(f"进程已退出，退出码 {code}")
+        return dict(pid=process.pid, returncode=code)
+    finally:
+        cleanup(directory)

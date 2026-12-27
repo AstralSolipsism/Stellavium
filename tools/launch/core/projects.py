@@ -6,7 +6,7 @@ import shutil
 import tempfile
 
 from tools.ci.build import fingerprint
-from .assets import location, manifest, project_data
+from .assets import asset_locations, location, manifest, project_data
 from .git import git, remote_url
 from .store import home, load, locked, replace
 
@@ -39,20 +39,20 @@ def selected(path, name=None):
 def binding(root, sources, expected=None):
     data = project_data(root, expected)
     item = dict(root=str(root), project=data["project"])
-    for name in ("SOURCE", "COOKED", "BUILDS"):
-        if value := sources.get(name):
-            item[name] = location(value)
-    if item.get("COOKED", "").startswith("https://"):
-        raise ValueError("请选择本地挂载点或缓存目录")
+    cooked, source = asset_locations(sources.get("COOKED"), sources.get("SOURCE"))
+    if cooked:
+        item["COOKED"] = cooked
+    if source:
+        item["SOURCE"] = source
+    if sources.get("BUILDS"):
+        item["BUILDS"] = location(sources["BUILDS"])
     if "mode" in sources:
         item["mode"] = sources["mode"]
-        if item["mode"] == "pull" and item.get("SOURCE") == item.get("COOKED"):
-            raise ValueError("拉取源和本地缓存目录不能相同")
-    manifest(data, Path(item.get("COOKED", root)))
+    manifest(data, Path(cooked or root))
     return item
 
 
-def update(path, name, action, item=None, previous=None):
+def update(path, name, action, item=None, previous=None, expected=None):
     with locked(path):
         data = registry(path)
         projects = data["projects"]
@@ -60,7 +60,7 @@ def update(path, name, action, item=None, previous=None):
             target = selected(path, name)
             if previous is not None and target != previous:
                 raise ValueError("登记已变化，请刷新后重试")
-            project_data(Path(target["root"]), target["project"])
+            project_data(Path(target["root"]), target["project"], expected)
         elif action == "register":
             projects[name] = item
         else:

@@ -10,6 +10,7 @@ from tools.launch.core import assets, projects, runtime
 
 
 SAMPLE = Path(__file__).resolve().parents[2] / "samples/sandbox"
+IGNORE = shutil.ignore_patterns("target", ".jackdaw")
 
 
 def test_project_selection_isolated(tmp_path, monkeypatch, capsys):
@@ -18,7 +19,7 @@ def test_project_selection_isolated(tmp_path, monkeypatch, capsys):
         return launch.main()
 
     second = tmp_path / "other game"
-    shutil.copytree(SAMPLE, second, ignore=shutil.ignore_patterns("target", ".jackdaw"))
+    shutil.copytree(SAMPLE, second, ignore=IGNORE)
     path = second / "project/manifest.json"
     data = json.loads(path.read_text())
     data["project"] = "Other"
@@ -47,6 +48,13 @@ def test_project_selection_isolated(tmp_path, monkeypatch, capsys):
     with pytest.raises(ValueError) as error:
         run("use", "b")
     assert "Other" in str(error.value)
+    monkeypatch.setenv("STELLAVIUM_PROJECT", "Moved")
+    with pytest.raises(ValueError, match="Other"):
+        run()
+    with pytest.raises(ValueError, match="Other"):
+        run("use", "b")
+    with pytest.raises(ValueError, match="COOKED"):
+        run("--project", second)
 
 
 def test_rejects_raw_escape(tmp_path):
@@ -62,7 +70,9 @@ def test_rejects_raw_escape(tmp_path):
 
 
 def test_rejects_corrupt_asset(tmp_path):
-    path = tmp_path / "coat.glb"
+    source = tmp_path / "source"
+    source.mkdir()
+    path = source / "coat.glb"
     path.write_bytes(b"good")
     record = dict(id="coat", path=path.name, bytes=4, sha256=assets.sha256(path))
 
@@ -70,17 +80,38 @@ def test_rejects_corrupt_asset(tmp_path):
         return dict(cooked_root=str(tmp_path / "cache"), assets=[record])
 
     first = session()
-    assets.pull(first, str(tmp_path))
+    assets.pull(first, str(source))
     path.write_bytes(b"oops")
     record["sha256"] = hashlib.sha256(b"next").hexdigest()
     with pytest.raises(ValueError) as error:
-        assets.pull(session(), str(tmp_path))
+        assets.pull(session(), str(source))
     assert record["id"] in str(error.value)
     assert (Path(first["cooked_root"]) / path.name).read_bytes() == b"good"
     path.write_bytes(b"next")
-    assets.pull(session(), str(tmp_path))
+    assets.pull(session(), str(source))
     path.unlink()
-    assets.pull(session(), str(tmp_path))
+    assets.pull(session(), str(source))
+
+
+def test_pull_cache_is_separate_from_source(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    alias = tmp_path / "mount"
+    alias.symlink_to(source, target_is_directory=True)
+    cache = alias / "cache"
+    item = dict(mode="pull", SOURCE=str(source), COOKED=str(cache))
+    for path in (cache, alias, tmp_path):
+        with pytest.raises(ValueError, match="缓存"):
+            projects.binding(SAMPLE, dict(item, COOKED=str(path)))
+    for dropped in (None, [str(source / "coat.glb")]):
+        with pytest.raises(ValueError, match="缓存"):
+            assets.scan(dict(item, project="Sandbox", root=str(SAMPLE)), dropped)
+    monkeypatch.setattr("sys.argv", ["launch", "--project", str(SAMPLE), "--assets", "pull"])
+    monkeypatch.setenv("STELLAVIUM_SOURCE", str(source))
+    monkeypatch.setenv("STELLAVIUM_COOKED", str(cache))
+    with pytest.raises(ValueError, match="缓存"):
+        launch.main()
+    assert not cache.exists()
 
 
 def test_rejects_wrong_build(tmp_path):
@@ -135,7 +166,7 @@ def test_probe_does_not_install(tmp_path):
 
 def test_scan_preserves_manifest_on_conflict(tmp_path):
     root, folder = tmp_path / "repo", tmp_path / "source"
-    shutil.copytree(SAMPLE, root)
+    shutil.copytree(SAMPLE, root, ignore=IGNORE)
     path = root / "project/manifest.json"
     item = dict(root=str(root), project="Sandbox", mode="pull", SOURCE=str(folder),
                 COOKED=str(tmp_path / "cache"))

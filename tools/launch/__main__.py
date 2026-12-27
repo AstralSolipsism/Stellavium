@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 
 from .core import projects
-from .core.assets import project_data
 from .core.runtime import Operation, launch
 from .core.store import home
 
@@ -42,15 +41,9 @@ def main():
             overrides["mode"] = args.assets
         item = projects.binding(args.directory.resolve(), overrides, expected)
         return projects.update(path, args.name, "register", item)
-    if args.project is not None:
-        item = dict(root=str(args.project.resolve()))
-    else:
-        item = projects.selected(path, args.name if args.action else None)
-    if expected is not None:
-        project_data(Path(item["root"]), expected)
-        item["project"] = expected
-    if args.action:
-        return projects.update(path, args.name, "use", previous=item)
+    if args.action == "use":
+        return projects.update(path, args.name, "use", expected=expected)
+    item = dict(root=str(args.project.resolve())) if args.project else projects.selected(path)
     if args.assets:
         overrides["mode"] = args.assets
     item.update(overrides)
@@ -69,7 +62,7 @@ def main():
             print(f"pull: {event['done']} bytes", flush=True)
 
     op = Operation(item["root"], progress)
-    result = op.execute(launch, item, op, action, args.build)
+    result = op.execute(launch, item, op, action, args.build, expected=expected)
     if not args.package:
         return result
 

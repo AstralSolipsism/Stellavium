@@ -29,6 +29,17 @@ def location(value):
     return str(path.resolve())
 
 
+def asset_locations(cooked, source=None):
+    cache = location(cooked) if cooked else None
+    source = location(source) if source else None
+    if cache and cache.startswith("https://"):
+        raise ValueError("请选择本地挂载点或缓存目录")
+    if cache and source and not source.startswith("https://"):
+        if Path(cache).is_relative_to(source) or Path(source).is_relative_to(cache):
+            raise ValueError("拉取源和本地缓存目录不能相同或互相包含")
+    return cache, source
+
+
 def inside(root, name):
     path = Path(name)
     if (not path.parts or path.as_posix() != name or path.is_absolute() or PureWindowsPath(name).drive
@@ -40,7 +51,7 @@ def inside(root, name):
     return resolved
 
 
-def project_data(root, expected=None):
+def project_data(root, *identities):
     binary(root)
     if not (root / "Cargo.lock").is_file():
         raise ValueError(f"{root}: missing Cargo.lock")
@@ -48,8 +59,9 @@ def project_data(root, expected=None):
     project = data["project"]
     if not isinstance(project, str) or not project:
         raise ValueError(f"{root}: invalid project")
-    if expected is not None and project != expected:
-        raise ValueError(f"{root}: expected project {expected}, got {project}")
+    for expected in identities:
+        if expected is not None and project != expected:
+            raise ValueError(f"{root}: expected project {expected}, got {project}")
     if type(data["schema"]) is not int or data["schema"] != 1:
         raise ValueError(f"{project}: unsupported schema")
     scenes = (root / "assets").resolve()
@@ -131,10 +143,12 @@ def pull(session, source, offline=False):
 
 
 def source_dir(item):
-    value = item.get("SOURCE" if item.get("mode") == "pull" else "COOKED")
+    pulling = item.get("mode") == "pull"
+    cache, source = asset_locations(item.get("COOKED"), item.get("SOURCE") if pulling else None)
+    value = source if pulling else cache
     if not value or value.startswith("https://"):
         raise ValueError("请先绑定可枚举的成品目录，HTTPS 源仅按清单拉取")
-    return Path(location(value))
+    return Path(value)
 
 
 def scan(item, dropped=None):
