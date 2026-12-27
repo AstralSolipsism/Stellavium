@@ -90,14 +90,20 @@ fn check_value(value: &BsnValue, ty: &TypeInfo, path: &str, registry: &TypeRegis
                 .ok_or_else(mismatch)?;
         }
         BsnValue::List(items) => {
+            let length = match ty {
+                TypeInfo::Array(info) => info.capacity(),
+                TypeInfo::Tuple(info) => info.field_len(),
+                _ => items.len(),
+            };
+            if items.len() != length {
+                return Err(mismatch().into());
+            }
             for (i, item) in items.iter().enumerate() {
                 let element = match ty {
                     TypeInfo::List(info) => info.item_info(),
                     TypeInfo::Set(info) => registry.get_type_info(info.value_ty().id()),
-                    TypeInfo::Array(info) if items.len() == info.capacity() => info.item_info(),
-                    TypeInfo::Tuple(info) if items.len() == info.field_len() => {
-                        info.field_at(i).and_then(|f| f.type_info())
-                    }
+                    TypeInfo::Array(info) => info.item_info(),
+                    TypeInfo::Tuple(info) => info.field_at(i).and_then(|f| f.type_info()),
                     _ => None,
                 }
                 .ok_or_else(mismatch)?;

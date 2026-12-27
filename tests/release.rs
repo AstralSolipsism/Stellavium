@@ -9,6 +9,7 @@ use stellavium::Project;
 struct SceneNodeId {
     score: u8,
     samples: Vec<u8>,
+    offset: (i16, i16),
 }
 
 #[derive(Component, Reflect, Default)]
@@ -27,7 +28,7 @@ fn register(app: &mut App) {
 #[test]
 fn round_trips_game_component() {
     let (mut original, mut replay, data) = import(
-        r#"release::SceneNodeId { score: 73, samples: [1, 2] }
+        r#"release::SceneNodeId { score: 73, samples: [1, 2], offset: [-2, 4] }
         jackdaw_scene_types::node_id::SceneNodeId(42)
         bevy_ecs::hierarchy::Children [ #Child ]"#,
     )
@@ -40,6 +41,7 @@ fn round_trips_game_component() {
             .single(world)
             .unwrap();
         assert_eq!((game.score, game.samples.as_slice()), (73, &[1, 2][..]));
+        assert_eq!(game.offset, (-2, 4));
         assert_eq!(world.get::<Name>(children[0]).unwrap().as_str(), "Child");
     }
     assert_rejected(
@@ -47,6 +49,7 @@ fn round_trips_game_component() {
         "SceneNodeId.score",
     );
     assert_rejected("release::SceneNodeId { samples: [256] }", "samples[0]");
+    assert_rejected("release::SceneNodeId { offset: [] }", "SceneNodeId.offset");
     assert_rejected("release::SceneNodeId { extra: 1 }", "SceneNodeId.extra");
 }
 
