@@ -7,6 +7,7 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 
@@ -98,8 +99,11 @@ def program(root):
 def compile_program(root, feature, target):
     # Same-name games can share a target directory. Cache per workspace and
     # publish per session so concurrent feature builds cannot replace the program.
+    options = dict(cwd=root, text=True, encoding="utf-8", errors="replace")
+    if getattr(sys, "frozen", False):
+        options.update(stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     metadata = subprocess.check_output(
-        ["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"], cwd=root)
+        ["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"], **options)
     cache = Path(json.loads(metadata)["build_directory"])
     env = dict(os.environ, CARGO_BUILD_BUILD_DIR=str(cache / "{workspace-path-hash}"))
     name = binary(root)
@@ -107,7 +111,7 @@ def compile_program(root, feature, target):
                "--bin", name, "--no-default-features", "--features", feature, "--target-dir", target]
     if feature == "desktop":
         command.append("--release")
-    output = subprocess.check_output(command, cwd=root, text=True, env=env)
+    output = subprocess.check_output(command, env=env, **options)
     return next(Path(m["executable"]) for m in map(json.loads, output.splitlines())
                 if m["reason"] == "compiler-artifact" and m["executable"]
                 and m["target"]["name"] == name)

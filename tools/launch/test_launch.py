@@ -195,6 +195,24 @@ def test_branch_push_preserves_worktree(tmp_path):
     assert (root / scene).read_text() == "local"
 
 
+def test_template_lock_matches_game(tmp_path):
+    import subprocess
+    import sys
+    from tools.launch.core import projects
+
+    template, root = tmp_path / "kit", tmp_path / "独立 game"
+    subprocess.run([sys.executable, "-m", "tools.ci.bundle", str(template), "--template-only"],
+                   check=True)
+    path = tmp_path / "registry.json"
+    projects.add(path, template, "new", str(root), "游戏", "", {})
+    assert runtime.identity(root)["binary"] == "game"
+    subprocess.run(["cargo", "tree", "--locked", "--offline", "--depth", "0"], cwd=root, check=True)
+    shutil.copy(SAMPLE / "Cargo.lock", template / "game/Cargo.lock")
+    with pytest.raises(ValueError, match="Cargo.lock"):
+        projects.add(path, template, "new", str(tmp_path / "other"), "Other", "", {})
+    assert projects.selected(path)["root"] == str(root)
+
+
 def test_retry_after_disconnect_keeps_local_commit(tmp_path):
     from tools.launch.core.git import git, publish, status, sync, Offline
 
