@@ -17,7 +17,8 @@ def needs_code(base):
                                 n.startswith("docs/") and n.endswith(".md")) for n in names)
 
 
-def findings(root, build, machete):
+def findings(root, build, machete, repo=None):
+    repo = repo or root
     messages = [json.loads(line) for line in build.stdout.splitlines()]
     if (build.returncode or not messages or messages[-1] != {"reason": "build-finished", "success": True}
             or not any(m["reason"] == "compiler-artifact" for m in messages)):
@@ -33,14 +34,14 @@ def findings(root, build, machete):
                 if span["is_primary"]:
                     symbol = "".join(t["text"][t["highlight_start"]-1:t["highlight_end"]-1]
                                      for t in span["text"])
-                    result.add((rule, str(Path(span["file_name"])), symbol))
+                    result.add((rule, str((root / span["file_name"]).resolve().relative_to(repo)), symbol))
     report = json.loads(machete.stdout)
     # cargo-machete 0.10.1 emits {} on a clean scan, exit 1 for findings.
     if not (machete.returncode == 0 and report == {}):
         if machete.returncode != 1 or not report["crates"]:
             raise ValueError(f"{root}: incomplete cargo-machete scan")
         for crate in report["crates"]:
-            path = (root / crate["manifest_path"]).relative_to(root)
+            path = (root / crate["manifest_path"]).resolve().relative_to(repo)
             if not isinstance(crate["unused"], list) or not crate["unused"]:
                 raise ValueError(f"{root}: missing unused dependencies")
             for dep in crate["unused"]:
@@ -56,11 +57,22 @@ def scan(root):
             raise ValueError("Missing Cargo.toml")
         print("baseline: no Rust project")
         return set()
-    build = subprocess.run(["cargo", "check", "--workspace", "--all-targets", "--locked",
-                            "--message-format=json"], cwd=root, stdout=subprocess.PIPE)
-    machete = subprocess.run(["cargo", "machete", "--json", "--skip-target-dir"],
-                             cwd=root, stdout=subprocess.PIPE)
-    found = findings(root, build, machete)
+    sample = root / "samples/sandbox"
+    projects = [root]
+    if (root / "src/lib.rs").exists() or sample.exists():
+        projects.append(sample)
+    found = set()
+    for project in projects:
+        if not (project / "Cargo.toml").is_file() or not (project / "Cargo.lock").is_file():
+            raise ValueError(f"{project}: missing Cargo.toml or Cargo.lock")
+        print(f"Checking {project}", flush=True)
+        build = subprocess.run(["cargo", "check", "--workspace", "--all-targets", "--locked",
+                                "--message-format=json"], cwd=project, stdout=subprocess.PIPE)
+        command = ["cargo", "machete", "--json", "--skip-target-dir"]
+        if project == root and sample.exists():
+            command.extend(["--skip", "samples/sandbox"])
+        machete = subprocess.run(command, cwd=project, stdout=subprocess.PIPE)
+        found.update(findings(project, build, machete, root))
     print(f"{root}: complete ({len(found)} findings)")
     return found
 
@@ -84,10 +96,14 @@ def shadow(base):
     print(json.dumps({"base": base, "sample": git("rev-parse", "HEAD").strip(), "added": sorted(delta)}))
 
 
-def release_graph():
+def release_graph(root):
+    if not (root / "Cargo.toml").is_file() or not (root / "Cargo.lock").is_file():
+        raise ValueError(f"{root}: missing Cargo.toml or Cargo.lock")
     tree = subprocess.check_output(["cargo", "tree", "--locked", "--no-default-features",
         "--features", "desktop", "--edges", "normal,build", "--prefix", "none",
-        "--format", "{p}|{f}"], text=True)
+        "--format", "{p}|{f}"], cwd=root, text=True)
+    if tree.startswith("stellavium "):
+        raise ValueError(f"{root}: select a game, not the SDK")
     packages, flags = set(), set()
     for row in tree.splitlines():
         package, features = row.removesuffix(" (*)").split("|")
@@ -96,16 +112,16 @@ def release_graph():
     forbidden = {p for p in packages if p.startswith(("jackdaw", "bevy_gizmos", "bevy_remote",
                   "bevy_dev_tools", "notify", "ipc-channel"))}
     forbidden.update(flags.intersection({"file_watcher", "pie", "bevy_remote", "bevy_gizmos"}))
-    missing = {"bevy_gltf", "bevy_animation", "bevy_pbr", "stellavium_core"} - packages
+    missing = {"bevy_gltf", "bevy_animation", "bevy_pbr", "stellavium", "stellavium_core"} - packages
     if forbidden or missing:
         raise ValueError(f"desktop: forbidden={forbidden}, missing={missing}")
-    print(f"desktop: {len(packages)} packages, glTF + animation + PBR, no developer tools")
+    print(f"{root}: desktop: {len(packages)} packages, glTF + animation + PBR, no developer tools")
 
 
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "release":
-        release_graph()
+        release_graph(Path(sys.argv[2]).resolve())
     else:
         base = git("merge-base", "origin/" + os.environ["BASE_REF"], "HEAD").strip()
         if mode == "scope":

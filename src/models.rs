@@ -2,11 +2,9 @@ use crate::Project;
 use bevy::asset::{LoadState, RecursiveDependencyLoadState, io::*};
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
-use sha2::{Digest, Sha256};
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
+#[cfg(feature = "dev")]
+use std::{fs, io};
 use stellavium_core::{Model, Motion, Socket, equip};
 
 #[derive(Clone)]
@@ -17,19 +15,6 @@ struct Checked {
     scene: Option<AppTypeRegistry>,
 }
 
-impl Checked {
-    fn file(&self, path: &Path) -> io::Result<PathBuf> {
-        let file = self.root.join(path).canonicalize()?;
-        if !file.starts_with(&self.root) {
-            return Err(io::Error::other(format!(
-                "{}: outside root",
-                path.display()
-            )));
-        }
-        Ok(file)
-    }
-}
-
 impl AssetReader for Checked {
     async fn read<'a>(&'a self, path: &'a Path) -> Result<VecReader, AssetReaderError> {
         #[cfg(feature = "dev")]
@@ -38,7 +23,7 @@ impl AssetReader for Checked {
             if path != Path::new(&self.project.entry) {
                 return Err(AssetReaderError::NotFound(path.to_owned()));
             }
-            let text = fs::read_to_string(self.file(path)?)?;
+            let text = fs::read_to_string(crate::file(&self.root, path)?)?;
             crate::edit::document(&text, types, |id| self.project.model(id).is_some())
                 .map_err(|e| io::Error::other(format!("{}: {e}", path.display())))?;
             return Ok(VecReader::new(text.into_bytes()));
@@ -49,16 +34,7 @@ impl AssetReader for Checked {
             .iter()
             .find(|a| Path::new(&a.path) == path)
             .ok_or_else(|| AssetReaderError::NotFound(path.to_owned()))?;
-        let bytes = self
-            .file(path)
-            .and_then(fs::read)
-            .map_err(|error| io::Error::other(format!("{}: {error}", item.id)))?;
-        let hash = format!("{:x}", Sha256::digest(&bytes));
-        if bytes.len() as u64 != item.bytes || hash != item.sha256 {
-            return Err(io::Error::other(format!("{}: bytes or sha256 mismatch", item.id)).into());
-        }
-        info!("{} sha256={hash}", item.id);
-        Ok(VecReader::new(bytes))
+        Ok(VecReader::new(item.read(&self.root)?))
     }
 
     async fn read_meta<'a>(&'a self, path: &'a Path) -> Result<VecReader, AssetReaderError> {

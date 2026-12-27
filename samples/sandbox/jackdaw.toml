@@ -1,4 +1,4 @@
-package = "stellavium"
+package = "sandbox"
 
 [jackdaw]
 version = "0.20.2"

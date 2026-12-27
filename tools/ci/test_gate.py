@@ -1,8 +1,11 @@
+import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
-from tools.ci.gate import findings
+from tools.ci.build import identity
+from tools.ci.gate import findings, release_graph
 
 
 def test_incomplete_scan_fails(tmp_path):
@@ -19,3 +22,36 @@ def test_incomplete_scan_fails(tmp_path):
     tool.returncode = 1
     tool.stdout = b'{"crates":[{"manifest_path":"Cargo.toml","unused":["no_use"]}]}'
     assert findings(tmp_path, build, tool) == {("cargo-machete", "Cargo.toml", "no_use")}
+
+
+def test_project_release_graph(tmp_path):
+    sdk = Path(__file__).resolve().parents[2]
+    sample = sdk / "samples/sandbox"
+    release_graph(sample)
+    with pytest.raises(ValueError):
+        release_graph(sdk)
+    shutil.copytree(sample / "src", tmp_path / "src")
+    shutil.copy(sample / "Cargo.lock", tmp_path)
+    cargo = (sample / "Cargo.toml").read_text().replace("../..", sdk.as_posix())
+    (tmp_path / "Cargo.toml").write_text(cargo.replace("stellavium/desktop", "stellavium/dev"))
+    with pytest.raises(ValueError) as error:
+        release_graph(tmp_path)
+    assert "jackdaw" in str(error.value)
+
+
+def test_identity_tracks_game_and_local_sdk(tmp_path):
+    sdk = Path(__file__).resolve().parents[2]
+    game = tmp_path / "samples/sandbox"
+    shutil.copy(sdk / "Cargo.toml", tmp_path)
+    for directory in ("src", "crates", "samples/sandbox"):
+        shutil.copytree(sdk / directory, tmp_path / directory,
+                        ignore=shutil.ignore_patterns("target", ".jackdaw"))
+    build = identity(sdk / "samples/sandbox")
+    (game / "assets/Sandbox.bsn").write_text("#Changed")
+    assert identity(game) == build
+    for path in (game / "src/main.rs", game / "Cargo.toml", game / "Cargo.lock",
+                 tmp_path / "src/lib.rs", tmp_path / "crates/core/src/lib.rs"):
+        original = path.read_text()
+        path.write_text(original + " ")
+        assert identity(game) != build
+        path.write_text(original)
