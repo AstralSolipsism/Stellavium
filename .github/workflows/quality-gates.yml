@@ -8,6 +8,7 @@ concurrency:
 env:
   BASE_REF: ${{ github.base_ref }}
   RUST_TOOLCHAIN: 1.101.0
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
 
 jobs:
   scope:
@@ -45,7 +46,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/bin/cargo-machete
             target
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ matrix.check }}-machete0.10.1-${{ hashFiles('**/Cargo.toml', 'Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ matrix.check }}-machete0.10.1-${{ hashFiles('**/Cargo.toml', '**/Cargo.lock') }}
       - run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
       - run: rustup default "$RUST_TOOLCHAIN"
       - if: matrix.check == 'fast'
@@ -54,12 +55,9 @@ jobs:
           python3 -m pytest -v tools
           ci_profile='profile.dev.package."*".opt-level=0'
           cargo test --locked --workspace --no-default-features --features import,jackdaw_runtime --config "$ci_profile"
-          cargo build --locked --no-default-features --features import --config "$ci_profile"
-          timeout 60 target/debug/stellavium project/manifest.json assets
-          python3 tools/ci/gate.py release
+          cargo test --locked --manifest-path samples/sandbox/Cargo.toml --no-default-features --features import --config "$ci_profile"
+          python3 tools/ci/gate.py release samples/sandbox
       - if: matrix.check == 'shadow'
-        env:
-          CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libasound2-dev libx11-dev

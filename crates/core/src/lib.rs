@@ -83,22 +83,6 @@ fn cutaway(
     }
 }
 
-pub fn published() -> WorldFilter {
-    WorldFilter::deny_all()
-        .allow::<Name>()
-        .allow::<Transform>()
-        .allow::<Visibility>()
-        .allow::<ChildOf>()
-        .allow::<Children>()
-        .allow::<PointLight>()
-        .allow::<Model>()
-        .allow::<Socket>()
-        .allow::<Attack>()
-        .allow::<Cutaway>()
-        .allow::<ViewRig>()
-        .allow::<HurtBox>()
-}
-
 /// Project-local glTF identifier and zero-based scene.
 #[derive(Component, Reflect, Default)]
 #[reflect(Component, Default)]
