@@ -181,7 +181,7 @@ def test_drop_from_linked_mount_respects_cooked_scope(tmp_path):
     dropped = [str(link / name) for name in ("new.glb", "escape.glb", "raw/new.glb", "../cooked/new.glb")]
     diff = assets.scan(item, dropped)
     assert [row["path"] for row in diff["added"]] == ["new.glb"]
-    assert len(diff["blocked"]) == 3
+    assert diff["blocked"] == ["escape.glb", str(link / "raw/new.glb"), str(link / "../cooked/new.glb")]
 
 
 def test_branch_push_preserves_worktree(tmp_path):
