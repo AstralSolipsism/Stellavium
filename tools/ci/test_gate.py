@@ -59,13 +59,23 @@ def test_identity_tracks_game_and_local_sdk(tmp_path):
 
 def test_build_keeps_session_binary(tmp_path, monkeypatch):
     monkeypatch.setenv("CARGO_TARGET_DIR", str(tmp_path / "shared"))
-    (tmp_path / "Cargo.toml").write_text(
-        '[package]\nname="game"\nversion="0.1.0"\n[features]\ndev=[]\nimport=[]')
-    (tmp_path / "src").mkdir()
-    (tmp_path / "src/main.rs").write_text(
-        'fn main() { println!("{}", cfg!(feature = "dev")); }')
-    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=tmp_path, check=True)
-    dev = compile_program(tmp_path, "dev", tmp_path / "a")
-    headless = compile_program(tmp_path, "import", tmp_path / "b")
+    game, other = tmp_path / "one", tmp_path / "two"
+    (game / "src").mkdir(parents=True)
+    (game / "Cargo.toml").write_text("""[package]
+name="game"
+version="0.1.0"
+edition="2024"
+[features]
+dev=[]
+import=[]
+""")
+    (game / "src/main.rs").write_text('fn main() { println!("{}", cfg!(feature = "dev")); }')
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=game, check=True)
+    shutil.copytree(game, other)
+    (other / "src/main.rs").write_text('fn main() { println!("other"); }')
+    dev = compile_program(game, "dev", tmp_path / "a")
+    headless = compile_program(game, "import", tmp_path / "b")
+    second = compile_program(other, "dev", tmp_path / "c")
     assert subprocess.check_output([headless]).strip() == b"false"
     assert subprocess.check_output([dev]).strip() == b"true"
+    assert subprocess.check_output([second]).strip() == b"other"

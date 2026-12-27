@@ -91,10 +91,12 @@ def program(root):
 
 
 def compile_program(root, feature, target):
-    # Keep Cargo's shared cache, but pin the executable to the calling session.
+    # Same-name games can share a target directory. Cache per workspace and
+    # publish per session so concurrent feature builds cannot replace the program.
     metadata = subprocess.check_output(
         ["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"], cwd=root)
-    env = dict(os.environ, CARGO_BUILD_BUILD_DIR=json.loads(metadata)["build_directory"])
+    cache = Path(json.loads(metadata)["build_directory"])
+    env = dict(os.environ, CARGO_BUILD_BUILD_DIR=cache / "{workspace-path-hash}")
     name = binary(root)
     command = ["cargo", "build", "--locked", "--message-format=json-render-diagnostics",
                "--bin", name, "--no-default-features", "--features", feature, "--target-dir", target]
