@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:">
+<title>Stellavium Hub</title>
+<style>
+body{margin:0;background:#1b1d22;color-scheme:dark}
+.hub select{appearance:none;cursor:pointer}
+.hub .bar select{background-image:linear-gradient(45deg,transparent 50%,#8b909b 50%),linear-gradient(135deg,#8b909b 50%,transparent 50%);background-position:right 13px center,right 8px center;background-size:5px 5px;background-repeat:no-repeat;padding-right:25px}
+.nm,.cl,.dh,.md,.kv,.note,.ts{min-width:0;overflow-wrap:anywhere}
+.md .note{white-space:pre-wrap}
+.hub{--bg:#1b1d22;--pn:#202227;--s1:#26292f;--s2:#2d3037;--bd:#33373f;--tx:#dfe2e8;--mu:#8b909b;--ac:#4f9cf0;--acd:#1c3552;--ok:#4cb782;--wn:#d9a23a;--er:#e5675c;
+font:13px/1.45 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--tx);background:var(--bg);position:relative;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;height:100vh}
+.hub *{box-sizing:border-box}
+.hub button{font:inherit;color:inherit;cursor:pointer}
+.hub button:focus-visible,.hub input:focus-visible,.hub select:focus-visible,.hub summary:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.app{flex:1;display:flex;min-height:0}
+.side{width:180px;background:var(--pn);border-right:1px solid var(--bd);display:flex;flex-direction:column;padding:10px 8px;flex:none}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;padding:4px 8px 12px}
+.nav{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:6px 10px;color:var(--mu)}
+.nav:hover{background:var(--s1);color:var(--tx)}.nav.on{background:var(--s2);color:var(--tx)}
+.nav .c{margin-left:auto;font-size:11px;color:var(--mu)}.nav .wd{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--wn)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--bd);flex:none}
+.bar h1{font-size:15px;margin:0 8px 0 0;font-weight:600}
+.sp{flex:1}
+.hub input[type=text],.hub input[type=search],.hub select{background:var(--bg);border:1px solid var(--bd);border-radius:5px;color:var(--tx);padding:5px 9px;font:inherit}
+.hub input[type=text]{flex:1;min-width:0}
+.hub input.bad{border-color:var(--er)}
+.btn{white-space:nowrap;background:var(--s1);border:1px solid var(--bd);border-radius:5px;padding:4px 12px;transition:background .12s,transform .08s}
+.btn:hover{background:var(--s2)}.btn:active{transform:scale(.97)}
+.btn.p{background:var(--ac);border-color:var(--ac);color:#06121f;font-weight:600}.btn.p:hover{background:#6aaef5}
+.btn.d{background:var(--er);border-color:var(--er);color:#220906;font-weight:600}
+.btn.g{background:none;border-color:transparent;color:var(--mu)}.btn.g:hover{color:var(--tx);background:var(--s1)}
+.btn.sm{padding:2px 9px;font-size:12px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn.lk{border-style:dashed;color:var(--mu)}
+.body{flex:1;display:flex;min-height:0}
+.list{flex:1;min-width:0;overflow:auto;container-type:inline-size}
+.hd,.row{display:grid;grid-template-columns:minmax(190px,2.2fr) minmax(120px,1.2fr) minmax(120px,1.3fr) minmax(110px,1fr) 190px;gap:10px;align-items:center;padding:0 16px}
+.hd{height:30px;color:var(--mu);font-size:12px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:2}
+.row{min-height:54px;border-bottom:1px solid var(--bd);cursor:pointer}
+.row:hover{background:#202227}.row.sel{background:var(--acd)}
+.nm b{font-weight:600;display:flex;gap:6px;align-items:center}.nm small{display:block;color:var(--mu);font-family:ui-monospace,Consolas,monospace;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cur{font-size:11px;color:var(--ac);border:1px solid #2f5d93;border-radius:3px;padding:0 5px;font-weight:400}
+.cl small{display:block;color:var(--mu);font-size:11px}
+.bg{display:inline-flex;align-items:center;gap:5px}.bg i{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.bg.b i{background:var(--ac)}.bg.d i{background:var(--wn)}.bg.c i{background:var(--er)}.bg.n i{background:var(--mu)}.bg.w i{background:var(--wn)}
+.ra{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+details.mn{position:relative}details.mn summary{list-style:none;cursor:pointer;padding:2px 8px;border-radius:5px;color:var(--mu)}details.mn summary:hover{background:var(--s2)}
+details.mn div{position:absolute;right:0;top:26px;background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:4px;min-width:190px;z-index:6;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+details.mn div button{display:block;width:100%;text-align:left;background:none;border:0;padding:5px 10px;border-radius:4px}
+details.mn div button:hover{background:#3a3e48}
+.det{width:340px;border-left:1px solid var(--bd);background:var(--pn);overflow:auto;flex:none;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.dh{display:flex;gap:8px;align-items:flex-start}.dh h2{margin:0;font-size:15px;flex:1}.dh small{color:var(--mu);display:block;font-weight:400;font-size:12px;font-family:ui-monospace,Consolas,monospace}
+.sec{border-top:1px solid var(--bd);padding-top:10px;display:grid;gap:6px}
+.sec h4{margin:0;font-size:12px;color:var(--mu);font-weight:600;display:flex;gap:6px;align-items:center}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:3px 8px;font-size:12px}.kv span{color:var(--mu)}.kv code,.path{font-family:ui-monospace,Consolas,monospace;font-size:11px;word-break:break-all}
+.note{font-size:12px;border-radius:5px;padding:6px 9px;background:#2d2819;color:#e2c37e;display:flex;gap:8px;align-items:center}
+.note.er{background:#35201e;color:#f29a91}.note.in{background:var(--s1);color:var(--mu)}.note.blk{display:block}
+.note .btn{margin-left:auto}
+.mu{color:var(--mu);font-size:12px}
+.da{display:flex;gap:6px;flex-wrap:wrap}
+.empty{margin:40px auto;max-width:560px;text-align:left;padding:0 16px}.empty h2{margin:0 0 4px;font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.tile{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:12px;text-align:left}.tile:hover{border-color:var(--ac)}.tile b{display:block;margin-bottom:2px}.tile small{color:var(--mu)}
+.tools{padding:16px;display:grid;gap:0;max-width:760px}
+.tr{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd)}
+.status{height:26px;flex:none;border-top:1px solid var(--bd);background:var(--pn);display:flex;align-items:center;gap:14px;padding:0 12px;font-size:12px;color:var(--mu)}
+.status button{background:none;border:0;color:var(--ac);padding:0}
+.sk{height:40px;margin:7px 16px;border-radius:5px;background:linear-gradient(90deg,var(--pn) 25%,var(--s1) 50%,var(--pn) 75%);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.ov{position:fixed;inset:0;background:rgba(6,7,9,.6);display:grid;place-items:center;z-index:30;padding:16px}
+.md{background:var(--pn);border:1px solid var(--bd);border-radius:8px;width:min(600px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.md.enter{animation:pop .14s ease-out}@keyframes pop{from{opacity:0;transform:scale(.98)}}
+.md h3{margin:0;font-size:15px}.md p{margin:0;color:var(--mu)}
+.mf{display:flex;gap:8px;justify-content:flex-end}
+.fld{display:grid;gap:4px}.fld>span{color:var(--mu);font-size:12px}.in{display:flex;gap:6px}.err{color:#f29a91;font-size:12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.opt{background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:8px 10px;text-align:left}.opt.sel{border-color:var(--ac);background:#182d46}
+.opt b{display:block}.opt small{color:var(--mu);font-size:12px}
+.stp{display:flex;gap:6px;font-size:12px;color:var(--mu)}.stp span{padding:2px 8px;border-radius:10px}.stp .on{background:var(--acd);color:#a8cdf7}
+.pg{height:4px;background:var(--bg);border-radius:2px;overflow:hidden}.pg>div{height:100%;background:var(--ac);transition:width .15s}
+.ps{display:grid;gap:7px}.ps div{display:flex;gap:9px;align-items:center;color:var(--mu)}.ps .run{color:var(--tx)}.ps .ok{color:var(--ok)}.ps .ic{width:14px;text-align:center}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid var(--ac);border-top-color:transparent;border-radius:50%;animation:rot .7s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+table{border-collapse:collapse;width:100%;font-size:12px}td{padding:4px 6px;border-top:1px solid var(--bd)}td.m{font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+.lb{font-size:11px;border-radius:3px;padding:0 6px;white-space:nowrap}.lb.a{background:#16301f;color:var(--ok)}.lb.c{background:#2d2819;color:var(--wn)}.lb.x{background:#35201e;color:#f29a91}.lb.i{background:var(--s1);color:var(--mu)}
+.dz{border:1px dashed var(--bd);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--mu);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sum{display:flex;gap:18px}.sum b{font-size:16px;display:block;color:var(--tx)}.sum div{color:var(--mu);font-size:12px}
+.ok2{background:#16301f;color:#9ad9b8;border-radius:5px;padding:7px 10px}
+#toasts{position:fixed;right:16px;bottom:38px;display:grid;gap:8px;z-index:40}
+.ts{background:var(--s2);border:1px solid var(--bd);border-left:3px solid var(--ok);border-radius:5px;padding:7px 12px;animation:pop .14s ease-out;max-width:360px}.ts.er{border-left-color:var(--er)}
+@media(max-width:1000px){.det{position:absolute;right:0;top:0;bottom:0;width:min(340px,100%);z-index:5;box-shadow:-8px 0 24px rgba(0,0,0,.4)}}
+@container (max-width:780px){.hd .h4,.row .h4{display:none}.hd,.row{grid-template-columns:minmax(150px,2fr) minmax(110px,1.1fr) minmax(110px,1.1fr) 170px}}
+@container (max-width:600px){.hd .h5,.row .h5{display:none}.hd,.row{grid-template-columns:minmax(140px,2fr) minmax(100px,1fr) minmax(100px,1fr)}}
+@media(max-width:700px){.side{width:52px}.side .lbl,.brand span{display:none}.tiles,.seg{grid-template-columns:1fr}.bar{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.hub *{animation:none!important;transition:none!important}}
+</style>
+<div class="hub" id="hub">
+ <div class="app"><nav class="side" id="side"></nav><div class="main" id="main"></div></div>
+ <div class="status" id="status"></div>
+ <div id="modal"></div><div id="toasts" aria-live="polite"></div>
+</div>
+<script>
+(function(){
+const $=function(s){return document.querySelector(s)};
+var hub=$('#hub');
+function esc(s){var e=document.createElement('div');e.textContent=s==null?'':s;return e.innerHTML.split('"').join('&quot;')}
+function fmt(b){return b<1024?b+' B':b>1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB'}
+
+var S={page:'projects',q:'',flt:'all',loading:true,projects:[],env:{},modal:null,det:false};
+var api;
+function P(id){return S.projects.filter(function(p){return p.id===id})[0]}
+var logo='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4f9cf0" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>';
+
+/* ---------- shell ---------- */
+function render(){
+ $('#side').innerHTML='<div class="brand">'+logo+'<span>Stellavium Hub</span></div>'+
+  '<button class="nav '+(S.page==='projects'?'on':'')+'" data-act="pg" data-v="projects"><span class="lbl">项目</span><span class="c">'+S.projects.length+'</span></button>'+
+  '<button class="nav '+(S.page==='tools'?'on':'')+'" data-act="pg" data-v="tools"><span class="lbl">工具链</span>'+((!S.jd||!S.env.rust)?'<span class="wd" title="有未就绪的组件"></span>':'')+'</button>'+
+  '<div class="sp" style="flex:1"></div><button class="nav" data-act="settings"><span class="lbl">设置</span></button>';
+ $('#main').innerHTML=S.page==='tools'?tools():projectsPage();
+ var p=P(S.cur);
+
+ const offline=S.projects.some(p=>p.offline);
+ $('#status').innerHTML='<span class="bg '+(offline?'w':'')+'"><i></i>'+(offline?'离线 · 上次检查':S.checked?'已检查远端':'本地')+'</span><span>当前项目：'+(p?esc(p.name):'未选择')+'</span><span class="sp"></span><button data-act="settings">Hub '+esc(S.version||'')+' · 无法检查更新</button>';
+}
+function projectsPage(){
+ var h='<div class="bar"><h1>项目</h1>'+(S.projects.length?'<input type="search" id="q" placeholder="搜索项目名称或路径" value="'+esc(S.q)+'" style="width:220px" aria-label="搜索项目"><select id="flt" aria-label="筛选">'+[['all','全部'],['behind','落后远端'],['dirty','有未提交更改'],['conflict','存在冲突']].map(function(o){return '<option value="'+o[0]+'" '+(S.flt===o[0]?'selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>':'')+'<span class="sp"></span>'+
+  (S.projects.length?'<button class="btn" data-act="refresh">检查远端更新</button>':'')+'<button class="btn p" data-act="wiz" data-m="new">添加项目</button></div><div class="body">';
+ if(S.loading)h+='<div class="list"><div class="hd"><span>项目</span></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
+ else if(!S.projects.length)h+='<div class="list">'+first()+'</div>';
+ else{h+='<div class="list"><div class="hd"><span>名称</span><span>代码与场景（Git）</span><span>成品资产（云盘）</span><span class="h4">程序</span><span class="h5"></span></div><div id="rows">'+rows()+'</div></div>';
+  var p=P(S.sel);if(p&&S.det)h+=det(p)}
+ return h+'</div>';
+}
+function first(){
+ return '<div class="empty"><h2>尚未添加项目</h2><p class="mu">项目由两部分组成：Git 仓库（代码、清单与场景）和成品资产目录（云盘）。添加时依次指定。</p>'+
+ '<div class="tiles"><button class="tile" data-act="wiz" data-m="new"><b>新建项目</b><small>生成标准工程骨架</small></button><button class="tile" data-act="wiz" data-m="local"><b>导入本地仓库</b><small>选择已有项目文件夹</small></button><button class="tile" data-act="wiz" data-m="git"><b>克隆远端仓库</b><small>输入 Git 地址</small></button></div>'+
+ (S.jd?'<div class="note in">Jackdaw 已配置：'+esc(S.jd)+'</div>':'<div class="note">尚未配置 Jackdaw 编辑器。预览不需要它，打开编辑器前需完成配置。<button class="btn sm" data-act="jd" data-v="auto">自动检测</button><button class="btn sm" data-act="pg" data-v="tools">前往工具链</button></div>')+'</div>';
+}
+
+function gitB(p){
+ const states={behind:['b','落后 '+p.n+' 个提交'],dirty:['d',p.dirty+' 项未提交更改'],
+  conflict:['c','存在冲突'],ahead:['b','领先 '+p.ahead+' 个提交'],local:['n','未设置上游'],
+  latest:['',S.checked&&!p.offline?'已是最新':'与跟踪分支一致'],unknown:['w','无法检查']};
+ const [color,label]=states[p.sync];
+ return '<span class="bg '+color+'"><i></i>'+label+'</span>'+(p.offline?'<small>离线 · 上次检查</small>':'');
+}
+function rows(){
+ var l=S.projects.filter(function(p){return (!S.q||(p.name+p.path+p.pid).toLowerCase().indexOf(S.q.toLowerCase())>=0)&&(S.flt==='all'||p.sync===S.flt)});
+ if(!l.length)return '<div class="empty"><p class="mu">没有符合条件的项目。</p></div>';
+ return l.map(function(p){var conf=p.sync==='conflict',ed=S.env.rust&&S.jd;
+  var pg=p.prebuilt==='match'?'<span class="bg"><i></i>预编译已匹配</span>':p.prebuilt!=='none'?'<span class="bg w"><i></i>未匹配预编译</span>':'<span class="bg n"><i></i>仅本地构建</span>';
+  return '<div class="row '+(S.sel===p.id?'sel':'')+'" data-act="sel" data-id="'+esc(p.id)+'"><div class="nm"><b>'+esc(p.name)+(S.cur===p.id?'<span class="cur">当前</span>':'')+'</b><small>'+esc(p.path)+'</small></div>'+
+  '<div class="cl">'+gitB(p)+'<small>'+esc(p.br)+'</small></div>'+
+  '<div class="cl"><span class="bg '+(p.cloud==='清单待更新'?'d':p.cloud==='清单一致'?'':'n')+'"><i></i>'+esc(p.cloud)+'</span><small>'+(p.src==='mount'?'挂载':p.src==='pull'?'拉取':'稍后配置')+' · '+(p.manifest??'—')+' 项</small></div>'+
+  '<div class="cl h4">'+pg+'</div><div class="ra h5">'+
+  '<button class="btn sm p" data-act="go" data-k="preview" data-id="'+esc(p.id)+'" '+(conf?'disabled':'')+'>启动预览</button>'+
+  '<button class="btn sm '+(ed?'':'lk')+'" data-act="go" data-k="editor" data-id="'+esc(p.id)+'" '+(conf?'disabled':'')+'>编辑器</button>'+
+  '<details class="mn"><summary aria-label="更多操作">⋯</summary><div><button data-act="cur" data-id="'+esc(p.id)+'">设为当前项目</button><button data-act="go" data-k="export" data-id="'+esc(p.id)+'" '+(conf?'disabled':'')+'>导出正式包…</button><button data-act="browse" data-id="'+esc(p.id)+'">在文件夹中显示</button><button data-act="bind" data-id="'+esc(p.id)+'">重新绑定成品资产…</button><button data-act="remove" data-id="'+esc(p.id)+'">从列表移除</button></div></details></div></div>'}).join('');
+}
+function det(p){
+ var conf=p.sync==='conflict',ed=S.env.rust&&S.jd;
+ var pgx=esc(p.program);
+ return '<aside class="det" aria-label="项目详情"><div class="dh"><h2>'+esc(p.name)+'<small>project: '+esc(p.pid)+'</small></h2><button class="btn g sm" data-act="detx" aria-label="关闭详情">✕</button></div>'+
+ '<div class="da"><button class="btn p" data-act="go" data-k="preview" data-id="'+esc(p.id)+'" '+(conf?'disabled':'')+'>启动预览</button><button class="btn '+(ed?'':'lk')+'" data-act="go" data-k="editor" data-id="'+esc(p.id)+'" '+(conf?'disabled':'')+'>打开编辑器</button><button class="btn '+(S.env.rust?'':'lk')+'" data-act="go" data-k="export" data-id="'+esc(p.id)+'" '+(conf?'disabled':'')+'>导出正式包</button></div>'+
+ '<div class="sec"><h4>代码与场景 · Git</h4><div class="kv"><span>远端</span><code>'+esc(p.git||'未配置远端')+'</code><span>分支</span><code>'+esc(p.br)+'</code><span>状态</span><div>'+gitB(p)+'</div></div>'+
+  (p.error||p.offline?'<div class="note er">'+esc(p.error||p.offline)+'</div>':'')+
+  (conf?'<div class="note er">'+'请先处理分支或本地修改。<button class="btn sm d" data-act="conf" data-id="'+esc(p.id)+'">处理冲突</button></div>':'')+
+  (!p.changes.length?'' : '<table>'+p.changes.map(function(c){return '<tr><td class="m">'+esc(c)+'</td><td><span class="lb c">已修改</span></td></tr>'}).join('')+'</table>')+
+  '<div class="da"><button class="btn sm" data-act="pull" data-id="'+esc(p.id)+'" '+(conf?'disabled':'')+'>拉取更新</button><button class="btn sm '+(p.sync==='dirty'?'p':'')+'" data-act="commit" data-id="'+esc(p.id)+'" '+(!conf&&(p.changes.length||p.ahead||p.head&&!p.upstream)?'':'disabled')+'>提交并推送…</button></div>'+
+  '<div class="mu">Git 管理代码、Cargo.lock、project/manifest.json 与 assets/ 下的 BSN 场景。项目身份由仓库内的清单定义。</div></div>'+
+ '<div class="sec"><h4>成品资产 · 云盘</h4><div class="kv"><span>方式</span><div>'+(p.src==='mount'?'本地挂载目录（只读）':p.src==='pull'?'只读拉取源 + 本地缓存':'未绑定')+'</div><span>位置</span><code>'+esc(p.cooked)+'</code>'+(p.src==='pull'?'<span>缓存</span><code>'+esc(p.cache||'')+'</code>':'')+'<span>清单</span><div>'+(p.manifest??'—')+' 项 · '+esc(p.cloud)+'</div></div>'+
+  '<div class="da"><button class="btn sm" data-act="assets" data-id="'+esc(p.id)+'">扫描并更新清单…</button></div>'+
+  '<div class="mu">清单（manifest.json）随 Git 声明所用成品的 id、路径、大小与 sha256；成品所在位置只保存在本机，不入库。</div></div>'+
+ '<div class="sec"><h4>程序</h4><div class="kv"><span>预编译</span><div>'+pgx+'</div><span>本地构建</span><div>'+(S.env.rust?'可用':'未检测到 Rust 工具链')+'</div></div>'+
+  '<div class="mu">预览可使用匹配的预编译底座或本地构建；打开编辑器与导出正式包需要本地构建。</div></div></aside>';
+}
+function tools(){
+ return '<div class="bar"><h1>工具链</h1></div><div class="tools">'+
+ '<div class="tr"><b>Jackdaw 编辑器</b><div>'+(S.jd?'<div class="path">'+esc(S.jd)+'</div><span class="bg"><i></i>已配置</span>':'<span class="bg d"><i></i>未配置</span><div class="mu">用于「打开编辑器」。</div>')+'</div><div class="da"><button class="btn sm" data-act="jd" data-v="auto">自动检测</button><button class="btn sm" data-act="jd" data-v="pick">浏览…</button></div></div>'+
+ '<div class="tr"><b>本地构建环境</b><div><span class="bg '+(S.env.rust?'':'d')+'"><i></i>'+(S.env.rust?'已检测到 Rust 工具链':'未检测到')+'</span><div class="mu">用于本地快编、打开编辑器与导出正式包。</div></div><div class="da"><button class="btn sm" data-act="redetect">重新检测</button></div></div>'+
+ '<div class="tr"><b>Git</b><div>'+(S.env.git?'已检测到 Git':'请安装 Git 并配置提交身份与外部凭据')+'</div></div>'+
+ '<div class="tr"><b>预编译底座</b><div><div class="mu">每个项目单独配置底座源。预览时按构建身份核对，匹配则免编译运行，无需 Rust 环境。</div></div><div></div></div></div>';
+}
+
+/* ---------- modals ---------- */
+function open(m){S.modal=m;mrender(m,true)}
+function close(){S.modal=null;$('#modal').innerHTML='';render()}
+function mrender(m,isNew=false){
+ if(m!==S.modal)return;
+ $('#modal').innerHTML='<div class="ov" data-act="ovl"><div class="md '+(isNew?'enter':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(m.title||'')+'">'+MB[m.type](m)+'</div></div>';
+ if(isNew){var f=$('#modal .md input,#modal .md .btn.p');if(f)f.focus()}
+}
+function toast(t,er){var d=document.createElement('div');d.className='ts'+(er?' er':'');d.textContent=t;$('#toasts').appendChild(d);setTimeout(function(){d.remove()},3600)}
+function mf(b){return '<div class="mf">'+b+'</div>'}
+function steps(m){return '<div class="ps">'+m.steps.map(function(s){var c=s.st==='ok'?'ok':s.st==='run'?'run':'';
+ return '<div class="'+c+'"><span class="ic">'+(s.st==='ok'?'✓':s.st==='run'?'<span class="spin"></span>':s.st==='err'?'✕':'·')+'</span><span style="flex:1">'+esc(s.l)+(s.size?' · '+esc(s.size):s.pct!=null?' · 构建步骤':'')+'</span>'+(s.st==='run'&&s.pct!=null?'<span>'+s.pct+'%</span>':'')+'</div>'}).join('')+'</div>'}
+function fld(l,k,v,e,ph){return '<label class="fld"><span>'+l+'</span><input type="text" data-bind="'+k+'" value="'+esc(v||'')+'" placeholder="'+esc(ph||'')+'" class="'+(e?'bad':'')+'">'+(e?'<span class="err">'+e+'</span>':'')+'</label>'}
+function pick(l,k,v,e,act){return '<div class="fld"><span>'+l+'</span><div class="in"><input type="text" data-bind="'+k+'" value="'+esc(v||'')+'" class="'+(e?'bad':'')+'"><button class="btn" data-act="'+act+'">浏览…</button></div>'+(e?'<span class="err">'+e+'</span>':'')+'</div>'}
+var KN={preview:'启动预览',editor:'打开编辑器',export:'导出正式包'};
+var MB={
+ progress:function(m){return '<h3>'+esc(m.title)+'</h3>'+steps(m)+(m.pct!=null?'<div class="pg"><div style="width:'+m.pct+'%"></div></div>':'')+
+  (m.done?'<div class="ok2">'+esc(m.doneMsg)+'</div>':'')+
+  (m.err?'<div class="note er blk"><b>'+esc(m.err.t)+'</b><br>'+esc(m.err.d)+'</div>':'')+
+  mf(m.err?(m.err.offlineOk?'<button class="btn" data-act="offc">离线继续</button>':'')+'<button class="btn" data-act="retry">重试</button><button class="btn" data-act="close">关闭</button>':
+   m.done?(m.extra||'')+'<button class="btn p" data-act="close">完成</button>':
+   m.child?'<button class="btn" data-act="close">返回项目</button>':'<button class="btn" data-act="close" disabled>正在执行…</button>')},
+ blocked:function(m){var p=P(m.pid),r=m.reason;
+  var why=r==='jd'?'尚未配置 Jackdaw 编辑器的路径。':r==='needbuild'?KN[m.kind]+'需要在本机构建，即使存在预编译底座也不例外。当前未检测到本地构建环境（Rust 工具链）。':
+   r==='mismatch'?esc(p.program)+'。本机未检测到 Rust 工具链。':'该项目没有配置预编译底座源，需要本地构建；本机未检测到构建环境。';
+  return '<h3>无法'+KN[m.kind]+'</h3><p>项目「'+esc(p.name)+'」：'+why+'</p>'+
+  (r==='jd'?'':'<div class="fld"><span>解决方式</span><div class="mu">1. 安装 Rust 工具链（rustup），Windows 另需 Visual Studio Build Tools（C++）。<br>2. 在「工具链」页点击「重新检测」。'+(m.kind==='preview'?'<br>或：请底座维护者发布与当前构建身份匹配的预编译底座，并在项目中配置底座源。':'')+'</div></div>')+
+  mf((r==='jd'?'<button class="btn p" data-act="tools">前往工具链</button>':'<button class="btn p" data-act="redetect">重新检测</button>')+'<button class="btn" data-act="close">关闭</button>')},
+
+ conflict(m){
+  const p=P(m.pid);
+  return '<h3>检测到冲突</h3><p>项目「'+esc(p.name)+'」的本地更改已保留。请先处理冲突。</p>'+
+   '<button class="opt sel" data-act="branch"><b>另存为分支并推送（推荐）</b><small>推送到新分支 hub/'+esc(p.pid)+'-changes，重名自动递增，保留原分支和本地修改。</small></button>'+
+   '<button class="opt" data-act="browse" data-id="'+esc(p.id)+'"><b>在文件夹中查看冲突文件</b></button>'+
+   '<button class="opt" data-act="close"><b>暂不处理</b></button>';
+ },
+ commit(m){
+  const p=m.project;
+  return '<h3>'+(m.separate?'另存为分支并推送':'提交并推送')+'</h3>'+
+   (p.git?'<p>推送至 '+esc(p.git)+'</p>':fld('Git 远端','url',m.url))+
+   (m.separate?'<p>将从当前提交及勾选的修改创建独立快照。</p>':
+    p.upstream?'<p>目标分支 '+esc(p.upstream)+'</p>':fld('首次推送目标分支','target',m.target))+
+   '<table>'+p.changes.map(file=>'<tr><td class="m"><label><input type="checkbox" data-file="'+esc(file)+'" checked> '+esc(file)+'</label></td></tr>').join('')+'</table>'+
+   (p.changes.length?fld('提交说明','msg',m.msg):'<p>推送本地提交 '+esc(p.head)+'</p>')+
+   mf('<button class="btn" data-act="close">取消</button><button class="btn p" data-act="docommit">确认并推送</button>');
+ },
+ export:function(m){var p=P(m.pid);
+  return '<h3>导出正式包</h3><p>项目「'+esc(p.name)+'」。输出不含编辑器与开发工具，不含 raw/ 源文件。</p>'+pick('输出目录','dir',m.dir,'','pickx')+
+  '<div class="fld"><span>目标平台</span><div class="mu">'+esc(S.system)+'（当前系统）</div></div>'+mf('<button class="btn" data-act="close">取消</button><button class="btn p" data-act="doexp">导出</button>')},
+ wiz:function(m){return wizB(m)},
+ assets:function(m){return assetsB(m)},
+ settings:function(m){
+
+  return '<h3>设置</h3><div class="sec"><h4>数据位置</h4><div class="path">'+esc(S.folder)+'</div><div class="mu">项目登记、成品绑定与工具路径只保存在本机。</div></div>'+
+   '<div class="sec"><h4>更新</h4>Hub '+esc(S.version)+' · 未配置可信发行信息，无法检查更新。请从原发行渠道获取更新。</div>'+
+   mf('<button class="btn p" data-act="close">关闭</button>');
+ }
+};
+function wizB(m){
+ var t=m.mode,e=m.err||{};
+ var hd='<h3>'+(m.rebind?'修改绑定':'添加项目')+'</h3><div class="stp">'+['项目（Git）','成品资产（云盘）','程序'].map(function(s,i){return '<span class="'+(m.step===i+1?'on':'')+'">'+(i+1)+' '+s+'</span>'}).join('')+'</div>';
+ if(m.step===1)return hd+'<div class="seg">'+[['new','新建项目','生成工程骨架'],['local','导入本地仓库','选择已有文件夹'],['git','克隆远端仓库','输入 Git 地址']].map(function(o){return '<button class="opt '+(t===o[0]?'sel':'')+'" data-act="wm" data-v="'+o[0]+'"><b>'+o[1]+'</b><small>'+o[2]+'</small></button>'}).join('')+'</div>'+
+  (t==='new'?fld('项目名称','name',m.name,e.name,''):'')+(t==='git'?fld('仓库地址','url',m.url,e.url,'https://… 或 git@…'):'')+
+  pick(t==='new'?'创建位置':t==='git'?'克隆到':'项目文件夹','dir',m.dir,e.dir,'pickd')+
+  (t==='new'?fld('Git 远端（可选）','url',m.url,'','可稍后在仓库中配置'):'')+
+  mf('<button class="btn" data-act="close">取消</button><button class="btn p" data-act="wnext">下一步</button>');
+ if(m.step===2)return hd+'<p>成品（glb、贴图）不进入 Git，位置只保存在本机。Hub 不内置网盘客户端，也不管理账号。</p><div class="seg">'+[['mount','本地挂载目录','只读使用已挂载的目录'],['pull','只读拉取源','按清单下载到本地缓存'],['later','稍后配置','暂不绑定成品']].map(function(o){return '<button class="opt '+(m.src===o[0]?'sel':'')+'" data-act="ws" data-v="'+o[0]+'"><b>'+o[1]+'</b><small>'+o[2]+'</small></button>'}).join('')+'</div>'+
+  (m.src==='mount'?pick('成品目录','cooked',m.cooked,e.cooked,'pickc'):m.src==='pull'?pick('只读拉取源（目录或 HTTPS）','cooked',m.cooked,e.cooked,'pickc')+pick('本地缓存目录','cache',m.cache,e.cache,'pickk'):'<div class="note in">未绑定成品时，涉及成品的操作会提示先完成绑定。</div>')+
+  mf('<button class="btn" data-act="wback">上一步</button><button class="btn p" data-act="wnext">下一步</button>');
+ return hd+'<p>程序决定预览如何运行。</p>'+pick('预编译底座源（可选）','builds',m.builds,'','pickb')+
+  '<div class="note in">本地构建环境：'+(S.env.rust?'已检测到 Rust 工具链':'未检测到。打开编辑器与导出正式包需要它；配置匹配的预编译底座后仍可预览。')+'</div>'+
+  mf('<button class="btn" data-act="wback">上一步</button><button class="btn p" data-act="wfin">'+(m.busy?'<span class="spin"></span> 正在添加…':m.rebind?'保存绑定':'添加项目')+'</button>');
+}
+function assetsB(m){
+ var p=m.project,r=m.res,h='<h3>扫描并更新清单 · '+esc(p.name)+'</h3><p>project/manifest.json（schema 1）仅登记 glb 模型、texture 贴图（id、kind、path、bytes、sha256）以及 assets/ 下的入口 .bsn。大小与 sha256 由 Hub 计算。</p>'+
+ '<div class="sum"><div><b>'+p.manifest+'</b>清单项</div>'+(r?'<div><b>'+(r.added.length+r.changed.length+r.missing.length)+'</b>待更新</div><div><b style="color:'+(r.blocked.length?'#f29a91':'inherit')+'">'+r.blocked.length+'</b>已拦截</div>':'')+'</div>';
+ if(m.phase==='scanning')return h+'<div class="ps"><div class="run"><span class="ic"><span class="spin"></span></span>正在扫描成品目录…</div></div>';
+ if(m.phase==='written')return '<h3>成品资产 · '+esc(p.name)+'</h3>'+'<div class="ok2">已更新 project/manifest.json（共 '+p.manifest+' 项）。该更改尚未提交。</div>'+mf('<button class="btn" data-act="close">稍后</button><button class="btn p" data-act="tocommit" data-id="'+esc(p.id)+'">提交并推送…</button>');
+ if(m.phase==='writing')return h+'<div class="note in">正在复核成品与清单…</div>';
+ if(r){
+  const row=(name,size,label,c)=>'<tr><td class="m">'+esc(name)+'</td><td>'+size+'</td><td><span class="lb '+c+'">'+label+'</span></td></tr>';
+  const old=r.missing.map(f=>'<option value="'+esc(f)+'">沿用 '+esc(f)+' 的 ID</option>').join('');
+  const additions=r.added.map((x,i)=>row(x.path,fmt(x.bytes),'新增','a')+
+   (old?'<tr><td colspan="3"><select data-rename="'+i+'"><option value="">使用新 ID</option>'+old+'</select></td></tr>':''));
+  const list=[...additions,...r.changed.map(x=>row(x.path,fmt(x.bytes),'已变更','c')),
+   ...r.missing.map(f=>row(f,'','缺失 · 保留','c')),...r.blocked.map(f=>row(f,'','已拦截','x')),
+   ...r.ignored.map(f=>row(f,'','已忽略','i'))].join('');
+  h+=list?'<table>'+list+'</table>':'<div class="ok2">未发现变更。</div>';
+ }
+ h+='<div class="dz">拖入成品文件或选择文件，路径须在成品目录内。<button class="btn sm" data-act="files">选择文件…</button></div>';
+ const count=r?r.added.length+r.changed.length:0;
+ return h+mf('<button class="btn" data-act="close">关闭</button><button class="btn" data-act="scan">'+(r?'重新扫描':'扫描')+'</button>'+
+  (count?'<button class="btn p" data-act="wman">写入清单（'+count+' 项）</button>':''));
+}
+
+let revision=0;
+async function refresh(remote=false){
+ const request=++revision;
+ const data=await api.snapshot(remote);
+ if(request!==revision)return;
+ Object.assign(S,data,{loading:false,checked:remote&&data.projects.some(p=>p.upstream)});
+ render();
+}
+async function operation(p,action,options={}){
+ const event=await api.run(p.name,p.path,action,options);
+ if(event.state==='failed')throw Object.assign(new Error(event.message),{event});
+ return event;
+}
+function report(error){toast(error.message||String(error),true)}
+async function scan(m,dropped=null){
+ if(m!==S.modal||m.phase!=='idle')return;
+ m.phase='scanning';mrender(m);
+ try{
+  const p=m.project;
+  const r=(await operation(p,'scan',{dropped})).result;
+  if(m!==S.modal)return;
+  m.res=r;m.dropped=dropped;
+  if(!dropped)p.cloud=r.added.length+r.changed.length+r.missing.length?'清单待更新':'清单一致';
+ }catch(error){
+  if(m===S.modal)report(error);
+ }finally{m.phase='idle';mrender(m)}
+}
+function commit(p,separate=false){
+ open({type:'commit',project:p,msg:'更新场景与成品清单',separate,url:p.git,target:p.upstream||p.br,
+  confirmed:{br:p.br,head:p.head,upstream:p.upstream}});
+}
+window.progress=function(event){
+ const m=S.modal;
+ if(!m||m.type!=='progress'||m.action!==event.action||m.path!==event.target||m.op&&m.op!==event.operation_id)return;
+ m.op=event.operation_id;
+ let step=m.steps.find(x=>x.l===event.step);
+ if(!step){step={l:event.step};m.steps.push(step)}
+ step.st=event.state==='running'?'run':'ok';
+ if(event.total)step.pct=m.pct=Math.round(event.done/event.total*100);
+ if(event.unit==='bytes')step.size=fmt(event.done);
+ if(event.pid){m.child=event.pid;step.size='PID '+event.pid;m.pct=null}
+ mrender(m);
+};
+async function run(p,action,options={}){
+ const title=KN[action]||{pull:'拉取更新',publish:'提交并推送',branch:'另存为分支并推送'}[action];
+ const m={type:'progress',title:title+' · '+p.name,pid:p.id,path:p.path,action,options,steps:[]};
+ open(m);
+ try{
+  const e=await operation(p,action,options);
+  if(m!==S.modal||e.target!==m.path||m.op&&e.operation_id!==m.op)return;
+  m.op=e.operation_id;
+  const r=e.result||{};
+  m.done=true;
+  if(r.pid)m.steps.at(-1).st='ok';
+  m.doneMsg=r.pid?'进程已正常结束':r.output?'已导出至 '+r.output:r.commit?'已推送至 '+r.branch+' · '+r.commit:'同步完成';
+  if(r.output)m.extra='<button class="btn" data-act="output">打开输出目录</button>';
+ }catch(error){
+  if(m!==S.modal){toast(m.title+'失败 · '+error.message,true);return}
+  const e=error.event;
+  if(e&&e.actions.includes('conflict')){
+   await refresh();open({type:'conflict',pid:p.id});return;
+  }
+  if(e)for(const s of m.steps)if(s.l===e.step)s.st='err';
+  m.err={t:(e?e.step:title)+'失败',d:error.message,offlineOk:e&&e.actions.includes('offline')&&!!KN[action]};
+ }finally{
+  if(S.modal===m){mrender(m);await refresh()}
+ }
+}
+function wizard(p,mode){
+ open({type:'wiz',step:p?2:1,rebind:p,mode,name:'',url:'',dir:'',src:p?p.src:'mount',
+  cooked:p?p.cooked:'',cache:p?p.cache:'',builds:p?p.builds:'',err:{}});
+}
+async function finish(m){
+ m.busy=true;mrender(m);
+ const sources={mode:m.src,BUILDS:m.builds.trim()};
+ if(m.src==='mount')sources.COOKED=m.cooked.trim();
+ if(m.src==='pull'){sources.SOURCE=m.cooked.trim();sources.COOKED=m.cache.trim()}
+ try{
+  if(m.rebind){
+   await operation(m.rebind,'bind',{sources});
+   S.sel=m.rebind.id;
+  }else{
+   S.sel=await api.add(m.mode,m.dir.trim(),m.name.trim(),m.url.trim(),sources);
+  }
+  S.det=true;close();await refresh();
+ }finally{m.busy=false;mrender(m)}
+}
+function next(m){
+ const err={};
+ if(m.step===1){
+  if(!m.dir.trim())err.dir='请选择文件夹';
+  if(m.mode==='new'&&!m.name.trim())err.name='请输入项目名称';
+  if(m.mode==='git'&&!m.url.trim())err.url='请输入仓库地址';
+ }else{
+  if(m.src!=='later'&&!m.cooked.trim())err.cooked='请指定成品来源';
+  if(m.src==='pull'&&!m.cache.trim())err.cache='请指定缓存目录';
+ }
+ m.err=err;if(!Object.keys(err).length)m.step++;
+ mrender(m);
+}
+function canClose(m){return m&&!m.busy&&m.phase!=='writing'&&(m.type!=='progress'||m.child||m.done||m.err)}
+hub.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='q'){S.q=t.value;$('#rows').innerHTML=rows()}
+ if(t.dataset.bind){
+  S.modal[t.dataset.bind]=t.value;
+  if(t.classList.contains('bad')){
+   t.classList.remove('bad');
+   t.closest('.fld').querySelector('.err').remove();
+  }
+ }
+});
+hub.addEventListener('change',e=>{
+ if(e.target.id==='flt'){S.flt=e.target.value;$('#rows').innerHTML=rows()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&canClose(S.modal))close()});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>e.preventDefault());
+window.dropped=paths=>{
+ if(S.modal?.type!=='assets')return;
+ if(paths.some(path=>!path)){toast('系统未提供完整路径，请选择成品文件。',true);return}
+ scan(S.modal,paths);
+};
+async function click(e){
+ const el=e.target.closest('[data-act]');
+ if(!el||el.disabled)return;
+ const {act:a,id,v,k}=el.dataset,m=S.modal;
+ if(m?.busy)return;
+ const p=m?.project||P(id||m?.pid);
+ if(a==='ovl'){if(e.target===el&&canClose(m))close();return}
+ if(a==='sel'){if(!e.target.closest('details')){S.sel=id;S.det=true;render()}return}
+ hub.querySelectorAll('details.mn').forEach(d=>d.open=false);
+ const picks={pickd:'dir',pickc:'cooked',pickk:'cache',pickb:'builds',pickx:'dir'};
+ if(picks[a]){
+  const value=await api.pick(false);
+  if(value)m[picks[a]]=value;
+  mrender(m);return;
+ }
+ switch(a){
+  case 'close':close();break;
+  case 'pg':S.page=v;render();break;
+  case 'tools':close();S.page='tools';render();break;
+  case 'detx':S.det=false;render();break;
+  case 'settings':open({type:'settings'});break;
+  case 'refresh':el.disabled=true;el.textContent='检查中…';await refresh(true);break;
+  case 'redetect':close();await refresh();toast(S.env.rust?'已检测到 Rust 工具链':'未检测到 Rust 工具链',!S.env.rust);break;
+  case 'jd':if(v==='auto')await api.detect();else await api.pick(true);await refresh();break;
+  case 'browse':await api.browse(p.id);break;
+  case 'output':await api.browse(m.pid,m.op);break;
+  case 'cur':await operation(p,'use');await refresh();break;
+  case 'remove':await operation(p,'remove');await refresh();toast('已移除登记，磁盘文件保留');break;
+  case 'bind':wizard(p,'local');break;
+  case 'wiz':wizard(null,el.dataset.m);break;
+  case 'wm':m.mode=v;m.name=m.url='';m.err={};mrender(m);break;
+  case 'ws':m.src=v;m.cooked=m.cache='';m.err={};mrender(m);break;
+  case 'wback':if(m.rebind&&m.step===2)close();else{m.step--;mrender(m)}break;
+  case 'wnext':next(m);break;
+  case 'wfin':await finish(m);break;
+  case 'assets':open({type:'assets',project:p,phase:'idle'});break;
+  case 'scan':await scan(m);break;
+  case 'files':{const paths=await api.files();if(paths?.length)await scan(m,paths);break}
+  case 'wman':{
+   const renames={};
+   for(const input of hub.querySelectorAll('[data-rename]')){
+    if(input.value)renames[m.res.added[input.dataset.rename].path]=input.value;
+   }
+   m.phase='writing';mrender(m);
+   try{
+    const result=await operation(p,'write',{token:m.res.token,dropped:m.dropped,renames});
+    await refresh();
+    if(P(p.id)?.path!==p.path){close();break}
+    m.project=P(p.id);
+    if(result.result)m.phase='written';else close();
+   }finally{if(m.phase==='writing')m.phase='idle';mrender(m)}
+   break;
+  }
+  case 'go':{
+   const reason=k==='editor'&&!S.jd?'jd':S.env.rust?'':k!=='preview'?'needbuild':p.prebuilt==='match'||p.sync==='behind'&&p.builds?'':p.builds?'mismatch':'none';
+   if(reason&&k==='preview'&&p.cached){
+    open({type:'progress',title:'无法连接预编译源',pid:id,action:k,options:{},steps:[],
+     err:{t:'无法使用在线底座',d:'可离线复核本机缓存，继续时不拉取远端。',offlineOk:true}});
+   }else if(reason)open({type:'blocked',pid:id,kind:k,reason});
+   else if(k==='export')open({type:'export',pid:id,dir:''});
+   else await run(p,k);
+   break;
+  }
+  case 'doexp':if(m.dir.trim())await run(p,'export',{directory:m.dir.trim()});else toast('请选择输出目录',true);break;
+  case 'pull':await run(p,'pull');break;
+  case 'commit':case 'tocommit':commit(p);break;
+  case 'conf':open({type:'conflict',pid:id});break;
+  case 'branch':commit(p,true);break;
+  case 'docommit':{
+   const files=Array.from(hub.querySelectorAll('[data-file]:checked'),el=>el.dataset.file);
+   if(!m.url.trim()||!m.target.trim()||!m.msg.trim()){toast('请填写远端、分支和提交说明',true);break}
+   await run(p,m.separate?'branch':'publish',{files,message:m.msg,confirmed:{...m.confirmed,git:m.url.trim(),target:m.target}});
+   break;
+  }
+  case 'offc':await run(p,m.action,{...m.options,offline:true});break;
+  case 'retry':
+   if(m.action==='publish'||m.action==='branch')commit(p,m.action==='branch');
+   else await run(p,m.action,m.options);
+   break;
+ }
+}
+hub.addEventListener('click',e=>click(e).catch(report));
+window.addEventListener('pywebviewready',()=>{
+ api=window.pywebview.api;
+ refresh(true).catch(report);
+ window.addEventListener('focus',()=>{if(!S.modal&&!S.loading)refresh(true).catch(report)});
+});
+render();
+})();
+</script>
+</html>
