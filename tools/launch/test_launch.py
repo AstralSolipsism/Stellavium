@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tools.launch import __main__ as launch
-from tools.launch.core import assets, runtime
+from tools.launch.core import assets, projects, runtime
 
 
 SAMPLE = Path(__file__).resolve().parents[2] / "samples/sandbox"
@@ -108,6 +108,19 @@ def test_missing_source_aborts_before_cache(monkeypatch, tmp_path, option, missi
     assert "STELLAVIUM_" + missing in str(error.value)
 
 
+def test_prebuilt_rejects_invalid_sources_before_io(tmp_path, monkeypatch):
+    monkeypatch.setattr(assets, "urlopen", lambda url, **kw: pytest.fail(f"Unexpected request: {url}"))
+    monkeypatch.setattr("sys.argv", ["launch", "--project", str(SAMPLE), "--build", "prebuilt"])
+    monkeypatch.setenv("STELLAVIUM_COOKED", str(tmp_path))
+    for url in ("https://example.invalid/raw/builds", "http://example.invalid/builds"):
+        monkeypatch.setenv("STELLAVIUM_BUILDS", url)
+        with pytest.raises(ValueError) as error:
+            launch.main()
+        assert "HTTPS" in str(error.value)
+        assert runtime.probe_prebuilt(SAMPLE, url)["status"] == "invalid"
+        assert runtime.probe_prebuilt(SAMPLE, url, offline=True)["status"] == "invalid"
+
+
 def test_probe_does_not_install(tmp_path):
     expected = runtime.identity(SAMPLE)
     directory = tmp_path / runtime.key(expected)
@@ -144,11 +157,31 @@ def test_scan_preserves_manifest_on_conflict(tmp_path):
     with pytest.raises(ValueError, match="重新扫描"):
         assets.write_manifest(item, token, {})
     assert path.read_bytes() == original + b" "
-    assert assets.write_manifest(item, assets.scan(item)["token"], {"new.glb": "Kite.glb"})
+    (folder / "other.glb").write_bytes(b"other")
+    token = assets.scan(item)["token"]
+    with pytest.raises(ValueError) as error:
+        assets.write_manifest(item, token, {"new.glb": "Kite.glb", "other.glb": "Kite.glb"})
+    assert "只能用于一次改名" in str(error.value)
+    assert path.read_bytes() == original + b" "
+    assert assets.write_manifest(item, token, {"new.glb": "Kite.glb", "other.glb": "Blade.glb"})
     data = json.loads(path.read_text())
     assert len(data["assets"]) == 7
-    assert data["assets"][-1]["id"] == "Kite"
+    assert [row["id"] for row in data["assets"][-2:]] == ["Kite", "Blade"]
     assert not assets.write_manifest(item, assets.scan(item)["token"], {})
+
+
+def test_drop_from_linked_mount_respects_cooked_scope(tmp_path):
+    folder, link = tmp_path / "cooked", tmp_path / "link"
+    folder.mkdir()
+    link.symlink_to(folder, target_is_directory=True)
+    item = projects.binding(SAMPLE, {"COOKED": str(link)})
+    (folder / "new.glb").write_bytes(b"new")
+    (folder / "escape.glb").symlink_to(SAMPLE / "Cargo.lock")
+    (folder / "raw").symlink_to(folder, target_is_directory=True)
+    dropped = [str(link / name) for name in ("new.glb", "escape.glb", "raw/new.glb", "../cooked/new.glb")]
+    diff = assets.scan(item, dropped)
+    assert [row["path"] for row in diff["added"]] == ["new.glb"]
+    assert len(diff["blocked"]) == 3
 
 
 def test_branch_push_preserves_worktree(tmp_path):
@@ -198,7 +231,6 @@ def test_branch_push_preserves_worktree(tmp_path):
 def test_template_lock_matches_game(tmp_path):
     import subprocess
     import sys
-    from tools.launch.core import projects
 
     template, root = tmp_path / "kit", tmp_path / "独立 game"
     subprocess.run([sys.executable, "-m", "tools.ci.bundle", str(template), "--template-only"],
@@ -247,6 +279,8 @@ def test_retry_after_disconnect_keeps_local_commit(tmp_path):
 
 
 def test_prebuilt_offline_rechecks_program(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     build = runtime.identity(SAMPLE)
@@ -260,7 +294,8 @@ def test_prebuilt_offline_rechecks_program(tmp_path, monkeypatch):
     for mode in ("online", "offline"):
         dest = tmp_path / mode
         dest.mkdir()
-        assert runtime.prebuilt(SAMPLE, str(source), dest, mode == "offline").read_bytes() == b"program"
+        feed = "~/feed" if mode == "online" else str(source)
+        assert runtime.prebuilt(SAMPLE, feed, dest, mode == "offline").read_bytes() == b"program"
         if mode == "online":
             source.rename(tmp_path / "disconnected")
     (runtime.home() / "programs" / digest / program.name).write_bytes(b"corrupt")

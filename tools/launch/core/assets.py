@@ -178,10 +178,14 @@ def scan(item, dropped=None):
         diff["missing"] = sorted(previous.keys() - found.keys())
     else:
         for name in dropped:
-            if Path(name).is_relative_to(folder):
-                visit(Path(name))
-            else:
-                diff["blocked"].append(name)
+            file = Path(name)
+            if file.is_absolute() and ".." not in file.parts and not raw(file):
+                # Resolve the mount alias but leave the selected link for visit to check.
+                file = file.parent.resolve() / file.name
+                if file.is_relative_to(folder):
+                    visit(file)
+                    continue
+            diff["blocked"].append(name)
     diff["token"] = key([item, before, diff, found])
     return diff
 
@@ -200,8 +204,9 @@ def write_manifest(item, token, renames, dropped=None):
         for row in diff["changed"] + diff["added"]:
             name = row["path"]
             if old := renames.get(name):
-                if old not in diff["missing"] or name in rows or rows[old]["kind"] != row["kind"]:
-                    raise ValueError("请为改名选择同类型的缺失项")
+                if (old not in diff["missing"] or old not in rows or name in rows
+                        or rows[old]["kind"] != row["kind"]):
+                    raise ValueError("请选择同类型的缺失项，每项只能用于一次改名")
                 row = dict(rows.pop(old), **row)
             elif name not in rows:
                 stem = Path(name).stem

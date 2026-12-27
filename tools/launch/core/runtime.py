@@ -58,18 +58,18 @@ def probe_prebuilt(root, builds, offline=False):
     if not builds:
         return dict(status="none", message="未配置预编译底座源")
     try:
+        builds = location(builds)
         expected = identity(root)
         prefix = key(expected) + "/"
-        if offline:
-            builds = str(home() / "programs" / key(builds))
-        with read(builds, prefix + "build.json") as stream:
+        metadata = str(home() / "programs" / key(builds)) if offline else builds
+        with read(metadata, prefix + "build.json") as stream:
             record = json.load(stream)
         if record["build"] != expected:
             return dict(status="mismatch", message=f'expected {expected}, got {record["build"]}')
         digest = record["sha256"]
         if not isinstance(digest, str) or len(digest) != 64 or set(digest) - set("0123456789abcdef"):
             raise ValueError("sha256")
-        return dict(status="match", message="身份匹配，可免编译预览", prefix=prefix, sha256=digest)
+        return dict(status="match", message="身份匹配，可免编译预览", source=builds, prefix=prefix, sha256=digest)
     except OSError as error:
         if isinstance(error, FileNotFoundError) or getattr(error, "code", None) == 404:
             return dict(status="missing", message="未找到匹配记录")
@@ -82,6 +82,7 @@ def prebuilt(root, source, directory, offline=False, record=None):
     record = record or probe_prebuilt(root, source, offline)
     if record["status"] != "match":
         raise ValueError(f"Prebuilt: {record['message']}. Use --build local with Rust.")
+    source = record["source"]
     name = program(root)
     cached = home() / "programs" / record["sha256"] / name
     fetch(None if offline else source, record["prefix"] + name, cached, record["sha256"])
@@ -163,6 +164,8 @@ def launch(item, op, action="preview", build="local", desktop=False, offline=Fal
             cooked = Path(location(required("COOKED", item)))
             source = location(required("SOURCE", item)) if item.get("mode") == "pull" else None
             builds = required("BUILDS", item) if build == "prebuilt" else item.get("BUILDS")
+            if builds and build != "local":
+                builds = location(builds)
             if not source and not cooked.is_dir():
                 raise ValueError(f"请检查成品挂载目录 {cooked}" if desktop else
                                  f"STELLAVIUM_COOKED: missing directory {cooked}")
