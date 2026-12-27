@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.ci.build import identity
+from tools.ci.build import compile_program, identity
 from tools.ci.gate import findings, release_graph
 
 
@@ -55,3 +55,17 @@ def test_identity_tracks_game_and_local_sdk(tmp_path):
         path.write_text(original + " ")
         assert identity(game) != build
         path.write_text(original)
+
+
+def test_build_keeps_session_binary(tmp_path, monkeypatch):
+    monkeypatch.setenv("CARGO_TARGET_DIR", str(tmp_path / "shared"))
+    (tmp_path / "Cargo.toml").write_text(
+        '[package]\nname="game"\nversion="0.1.0"\n[features]\ndev=[]\nimport=[]')
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/main.rs").write_text(
+        'fn main() { println!("{}", cfg!(feature = "dev")); }')
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=tmp_path, check=True)
+    dev = compile_program(tmp_path, "dev", tmp_path / "a")
+    headless = compile_program(tmp_path, "import", tmp_path / "b")
+    assert subprocess.check_output([headless]).strip() == b"false"
+    assert subprocess.check_output([dev]).strip() == b"true"

@@ -90,13 +90,17 @@ def program(root):
     return binary(root) + (".exe" if os.name == "nt" else "")
 
 
-def compile_program(root, feature):
+def compile_program(root, feature, target):
+    # Keep Cargo's shared cache, but pin the executable to the calling session.
+    metadata = subprocess.check_output(
+        ["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"], cwd=root)
+    env = dict(os.environ, CARGO_BUILD_BUILD_DIR=json.loads(metadata)["build_directory"])
     name = binary(root)
     command = ["cargo", "build", "--locked", "--message-format=json-render-diagnostics",
-               "--bin", name, "--no-default-features", "--features", feature]
+               "--bin", name, "--no-default-features", "--features", feature, "--target-dir", target]
     if feature == "desktop":
         command.append("--release")
-    output = subprocess.check_output(command, cwd=root, text=True)
+    output = subprocess.check_output(command, cwd=root, text=True, env=env)
     return next(Path(m["executable"]) for m in map(json.loads, output.splitlines())
                 if m["reason"] == "compiler-artifact" and m["executable"]
                 and m["target"]["name"] == name)
@@ -113,7 +117,8 @@ if __name__ == "__main__":
     build = identity(root)
     with tempfile.TemporaryDirectory(dir=out) as staging:
         path = Path(staging) / program(root)
-        shutil.copy2(compile_program(root, "dev"), path)
+        with tempfile.TemporaryDirectory(dir=staging) as target:
+            shutil.copy2(compile_program(root, "dev", target), path)
         if build != identity(root):
             raise SystemExit("Build inputs changed during compilation")
         record = dict(build=build, sha256=sha256(path))

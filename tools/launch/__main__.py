@@ -184,7 +184,7 @@ def prebuilt(root, source, directory):
 
 
 def check(root, session, file, *output):
-    subprocess.run([compile_program(root, "import"), file, session["assets_root"],
+    subprocess.run([compile_program(root, "import", file.parent), file, session["assets_root"],
                     session["cooked_root"], *output], cwd=root, check=True)
 
 
@@ -202,7 +202,7 @@ def package(root, session, file, output):
             fetch(session["cooked_root"], asset["path"], cooked / asset["path"],
                   asset["sha256"], asset["bytes"])
         (stage / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
-        shutil.copy2(compile_program(root, "desktop"), stage / program(root))
+        shutil.copy2(compile_program(root, "desktop", file.parent), stage / program(root))
         stage.rename(output)
 
 
@@ -253,7 +253,7 @@ def main():
         elif editor:
             command = [editor]
         else:
-            command = [compile_program(root, "dev")]
+            command = [compile_program(root, "dev", file.parent)]
         env = dict(os.environ, STELLAVIUM_SESSION=str(file), JACKDAW_OPEN_PROJECT=str(root))
         return subprocess.run(command, cwd=root, env=env).returncode
 
@@ -264,4 +264,4 @@ if __name__ == "__main__":
     except subprocess.CalledProcessError as error:
         raise SystemExit(error.returncode)
     except (OSError, KeyError, TypeError, ValueError) as error:
-        raise SystemExit(f"{os.environ.get('STELLAVIUM_PROJECT', '')}: {error}")
+        raise SystemExit(str(error))
